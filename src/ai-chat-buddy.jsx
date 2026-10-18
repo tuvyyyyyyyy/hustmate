@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import toast from 'react-hot-toast';
 
 export default function AIChatBuddy() {
   const [isOpen, setIsOpen] = useState(false);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(null); // 'report' | 'block' | null
   const [messages, setMessages] = useState([
     { sender: 'bot', text: 'Hi! I am HUST AI Buddy. How can I help you?' }
   ]);
@@ -50,9 +52,11 @@ export default function AIChatBuddy() {
       } else {
         const errorMsg = data.error?.message || 'Sorry, I could not process your question. Please try again!';
         setMessages(prev => [...prev, { sender: 'bot', text: errorMsg }]);
+        toast.error('AI Buddy phản hồi không thành công!');
       }
     } catch (err) {
       console.error(err);
+      toast.error('Lỗi kết nối tới AI! Vui lòng kiểm tra mạng.');
       setMessages(prev => [
         ...prev,
         { sender: 'bot', text: 'Error connecting to AI service. Please check your network and API key.' }
@@ -68,22 +72,56 @@ export default function AIChatBuddy() {
     }
   };
 
+  // Xử lý xác nhận Báo cáo hoặc Chặn
+  const handleConfirmAction = () => {
+    if (showConfirmModal === 'report') {
+      toast.success('Đã gửi báo cáo vi phạm tới đội ngũ hỗ trợ HUSTMATE.');
+    } else if (showConfirmModal === 'block') {
+      toast.success('Đã chặn thành công và lưu vào danh sách hạn chế.');
+      setIsOpen(false);
+    }
+    setShowConfirmModal(null);
+  };
+
   return (
     <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end font-sans">
       {isOpen && (
-        <div className="w-80 sm:w-96 h-[450px] bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col mb-3 overflow-hidden">
-          {/* Header */}
-          <div className="bg-red-700 text-white p-3.5 font-semibold flex justify-between items-center shadow-sm">
+        <div className="relative w-80 sm:w-96 h-[460px] bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col mb-3 overflow-hidden">
+          
+          {/* Header kèm cụm nút Report và Block */}
+          <div className="bg-red-700 text-white p-3 font-semibold flex justify-between items-center shadow-sm">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 bg-green-400 rounded-full animate-pulse"></span>
-              <span>HUST AI Buddy</span>
+              <span className="text-sm font-bold tracking-wide">HUST AI Buddy</span>
             </div>
-            <button 
-              onClick={() => setIsOpen(false)}
-              className="text-white hover:text-gray-200 text-base font-bold px-1"
-            >
-              ✕
-            </button>
+
+            <div className="flex items-center gap-1.5">
+              {/* Nút Báo cáo */}
+              <button
+                onClick={() => setShowConfirmModal('report')}
+                title="Report conversation"
+                className="text-[11px] px-2 py-0.5 bg-red-800/80 hover:bg-red-900 rounded border border-red-600/60 transition"
+              >
+                Report
+              </button>
+
+              {/* Nút Chặn */}
+              <button
+                onClick={() => setShowConfirmModal('block')}
+                title="Block conversation"
+                className="text-[11px] px-2 py-0.5 bg-red-800/80 hover:bg-red-900 rounded border border-red-600/60 transition"
+              >
+                Block
+              </button>
+
+              {/* Nút đóng chatbox */}
+              <button 
+                onClick={() => setIsOpen(false)}
+                className="text-white hover:text-gray-200 text-base font-bold ml-1 px-1"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           {/* Vùng hiển thị tin nhắn */}
@@ -101,7 +139,8 @@ export default function AIChatBuddy() {
               </div>
             ))}
             {isLoading && (
-              <div className="bg-white text-gray-500 border border-gray-200 self-start rounded-xl rounded-bl-none p-2.5 text-xs italic shadow-sm">
+              <div className="bg-white text-gray-500 border border-gray-200 self-start rounded-xl rounded-bl-none p-2.5 text-xs italic shadow-sm flex items-center gap-2">
+                <span className="w-2 h-2 bg-red-600 rounded-full animate-ping"></span>
                 AI Buddy is typing...
               </div>
             )}
@@ -128,6 +167,37 @@ export default function AIChatBuddy() {
               Send
             </button>
           </div>
+
+          {/* Modal xác nhận Báo cáo / Chặn */}
+          {showConfirmModal && (
+            <div className="absolute inset-0 bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4 z-50">
+              <div className="bg-white rounded-xl p-4 shadow-xl border border-gray-100 max-w-[260px] w-full text-center space-y-3">
+                <h4 className="font-bold text-gray-800 text-sm">
+                  {showConfirmModal === 'report' ? 'Confirm Report?' : 'Confirm Block?'}
+                </h4>
+                <p className="text-xs text-gray-500 leading-normal">
+                  {showConfirmModal === 'report'
+                    ? 'Report will be sent to administrators for review.'
+                    : 'You will temporarily stop receiving responses from this conversation.'}
+                </p>
+                <div className="flex justify-center gap-2 pt-1">
+                  <button
+                    onClick={() => setShowConfirmModal(null)}
+                    className="px-3 py-1.5 text-xs text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleConfirmAction}
+                    className="px-3 py-1.5 text-xs text-white bg-red-600 hover:bg-red-700 font-medium rounded-lg transition"
+                  >
+                    Confirm
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
         </div>
       )}
 

@@ -1,3 +1,4 @@
+import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
 import { supabase } from '../supabase-client';
 
@@ -16,6 +17,7 @@ export default function MatchingCard() {
 
       if (error) {
         console.error('Lỗi lấy dữ liệu từ Supabase:', error.message);
+        toast.error('Cannot load student list!');
       } else if (data) {
         console.log('Dữ liệu Supabase tải về thành công:', data);
         setStudents(data);
@@ -26,11 +28,17 @@ export default function MatchingCard() {
     fetchStudents();
   }, []);
 
-  // Xử lý khi bấm Kết nối hoặc Bỏ qua
-  // Xử lý khi bấm Kết nối hoặc Bỏ qua và lưu vào Supabase
+  // 2. Xử lý khi bấm Kết nối hoặc Bỏ qua và lưu vào Supabase
   const handleAction = async (type) => {
     const targetStudent = students[currentIndex];
     if (!targetStudent) return;
+
+    // Bắn thông báo Toast ngay khi người dùng bấm nút
+    if (type === 'connect') {
+      toast.success(`Friend request sent to ${targetStudent.full_name}!`);
+    } else {
+      toast('Profile skipped.', { icon: '👋' });
+    }
 
     // Chuyển ngay sang thẻ tiếp theo để giao diện mượt mà
     setCurrentIndex((prev) => prev + 1);
@@ -41,7 +49,7 @@ export default function MatchingCard() {
         .from('matches')
         .insert([
           {
-            user_id_1: 'current_user', // Tạm thời dùng ID giả lập cho bạn
+            user_id_1: 'current_user', // Tạm thời dùng ID giả lập
             user_id_2: targetStudent.id,
             status: type === 'connect' ? 'accepted' : 'passed'
           }
@@ -49,6 +57,7 @@ export default function MatchingCard() {
 
       if (error) {
         console.error('Lỗi khi lưu kết nối:', error.message);
+        toast.error('Chưa thể lưu vào hệ thống!');
       } else {
         console.log(`Đã lưu thành công hành động ${type} cho:`, targetStudent.full_name);
       }
@@ -57,11 +66,12 @@ export default function MatchingCard() {
     }
   };
 
-  // Trạng thái khi đang tải dữ liệu
+  // Trạng thái khi đang tải dữ liệu (Loading Spinner cho bước 5.1)
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <p className="text-slate-500 font-medium animate-pulse">Đang tải hồ sơ sinh viên từ Supabase...</p>
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center space-y-3">
+        <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+        <p className="text-slate-500 font-medium text-sm">Loading information...</p>
       </div>
     );
   }
@@ -74,13 +84,13 @@ export default function MatchingCard() {
           <div className="w-16 h-16 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
             ✓
           </div>
-          <h2 className="text-xl font-bold text-slate-800 mb-2">Đã xem hết hồ sơ!</h2>
-          <p className="text-sm text-slate-500 mb-6">Hiện không còn hồ sơ bạn bè nào mới.</p>
+          <h2 className="text-xl font-bold text-slate-800 mb-2">All profiles viewed!</h2>
+          <p className="text-sm text-slate-500 mb-6">No new friends to show.</p>
           <button
             onClick={() => setCurrentIndex(0)}
             className="w-full py-3 px-4 bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl transition duration-200"
           >
-            Xem lại từ đầu
+            Restart
           </button>
         </div>
       </div>
@@ -109,7 +119,7 @@ export default function MatchingCard() {
                 ? 'bg-blue-600/90 text-white backdrop-blur-sm' 
                 : 'bg-emerald-600/90 text-white backdrop-blur-sm'
             }`}>
-              {currentStudent.role === 'local' ? 'Sinh viên HUST' : 'Exchange Student'}
+              {currentStudent.role === 'local' ? 'Local Student' : 'Exchange Student'}
             </span>
           </div>
         </div>
@@ -122,20 +132,20 @@ export default function MatchingCard() {
           </div>
 
           <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">
-            {currentStudent.bio || 'Chưa cập nhật phần giới thiệu bản thân.'}
+            {currentStudent.bio || 'Bio not updated.'}
           </p>
 
           {/* Hai nút hành động: Bỏ qua và Kết nối */}
           <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-100">
             <button
               onClick={() => handleAction('pass')}
-              className="w-full py-3 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 hover:border-slate-300 transition duration-150"
+              className="w-full py-3 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 hover:border-slate-300 transition duration-150 active:scale-95"
             >
               Bỏ qua
             </button>
             <button
               onClick={() => handleAction('connect')}
-              className="w-full py-3 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 shadow-md shadow-red-200 transition duration-150"
+              className="w-full py-3 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 shadow-md shadow-red-200 transition duration-150 active:scale-95"
             >
               Kết nối
             </button>
