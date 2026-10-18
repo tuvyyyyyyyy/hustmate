@@ -184,7 +184,7 @@ function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Column: Matching Card */}
             <section className="lg:col-span-5 flex flex-col items-center">
-              <MatchingCard />
+              <MatchingCard user={user} />
             </section>
 
             {/* Right Column: HUST Local Guide & Tips Sidebar */}

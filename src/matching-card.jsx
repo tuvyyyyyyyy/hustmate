@@ -1,68 +1,142 @@
-import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { supabase } from '../supabase-client';
+import { getAllProfiles, parseTags, formatRole } from './profile-service';
 
-export default function MatchingCard() {
+export default function MatchingCard({ user: propUser }) {
   const [students, setStudents] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  // 1. Fetch student list from 'users' table on Supabase
+  // Fetch candidates from 'profiles' excluding current user and already interacted peers
   useEffect(() => {
-    async function fetchStudents() {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('users')
-        .select('*');
+    let isMounted = true;
 
-      if (error) {
-        console.error('Error fetching data from Supabase:', error.message);
-        toast.error('Cannot load student list!');
-      } else if (data) {
-        console.log('Supabase data loaded successfully:', data);
-        setStudents(data);
+    async function fetchMatchingProfiles() {
+      try {
+        let authUser = propUser;
+        if (!authUser) {
+          const { data: { user } } = await supabase.auth.getUser();
+          authUser = user;
+        }
+
+        if (!authUser) {
+          if (isMounted) setLoading(false);
+          return;
+        }
+
+        // Step A: Query all existing friend_requests involving current user
+        const { data: requests, error: reqErr } = await supabase
+          .from('friend_requests')
+          .select('sender_id, receiver_id, status')
+          .or(`sender_id.eq.${authUser.id},receiver_id.eq.${authUser.id}`);
+
+        if (reqErr) {
+          console.warn('Notice querying friend_requests:', reqErr.message);
+        }
+
+        // Build exclusion set: myself + anyone with pending/accepted/declined request
+        const excludedIds = new Set();
+        excludedIds.add(authUser.id);
+
+        if (requests && Array.isArray(requests)) {
+          requests.forEach((r) => {
+            if (r.sender_id) excludedIds.add(r.sender_id);
+            if (r.receiver_id) excludedIds.add(r.receiver_id);
+          });
+        }
+
+        // Step B: Query profiles (from 'profiles' with fallback to 'users')
+        const { data: allProfiles, error: pErr } = await getAllProfiles();
+
+        if (!isMounted) return;
+
+        if (pErr) {
+          console.error('Error fetching profiles:', pErr);
+          setErrorMsg('Could not load peer profiles. Please check your connection.');
+          setLoading(false);
+          return;
+        }
+
+        // Step C: Filter out excluded profiles
+        const candidates = (allProfiles || []).filter((p) => p && p.id && !excludedIds.has(p.id));
+        setStudents(candidates);
+        setCurrentIndex(0);
+        setErrorMsg('');
+      } catch (err) {
+        console.error('Exception fetching matching candidates:', err);
+        if (isMounted) setErrorMsg('Unexpected error loading profiles.');
+      } finally {
+        if (isMounted) setLoading(false);
       }
-      setLoading(false);
     }
 
-    fetchStudents();
-  }, []);
+    fetchMatchingProfiles();
 
-  // 2. Handle Connect or Pass and save record to Supabase
+    return () => {
+      isMounted = false;
+    };
+  }, [propUser, refreshKey]);
+
+  const handleRefresh = () => {
+    setLoading(true);
+    setRefreshKey((k) => k + 1);
+  };
+
+  // Handle Connect or Pass
   const handleAction = async (type) => {
     const targetStudent = students[currentIndex];
-    if (!targetStudent) return;
+    if (!targetStudent || submitting) return;
 
-    // Trigger toast notification immediately upon action
-    if (type === 'connect') {
-      toast.success(`Friend request sent to ${targetStudent.full_name}!`);
-    } else {
+    if (type === 'pass') {
       toast('Profile skipped.', { icon: '👋' });
+      setCurrentIndex((prev) => prev + 1);
+      return;
     }
 
-    // Immediately advance to next card for smooth UI transition
-    setCurrentIndex((prev) => prev + 1);
-
-    // Save record to Supabase
+    // Connect Action: insert new record into 'friend_requests'
+    setSubmitting(true);
     try {
+      let authUser = propUser;
+      if (!authUser) {
+        const { data: { user } } = await supabase.auth.getUser();
+        authUser = user;
+      }
+
+      if (!authUser) {
+        toast.error('Please sign in to send friend requests!');
+        setSubmitting(false);
+        return;
+      }
+
       const { error } = await supabase
-        .from('matches')
+        .from('friend_requests')
         .insert([
           {
-            user_id_1: 'current_user',
-            user_id_2: targetStudent.id,
-            status: type === 'connect' ? 'accepted' : 'passed'
+            sender_id: authUser.id,
+            receiver_id: targetStudent.id,
+            status: 'pending'
           }
         ]);
 
       if (error) {
-        console.error('Error saving connection:', error.message);
-        toast.error('Could not save connection to system!');
+        console.error('Error sending friend request:', error.message);
+        toast.error(`Could not send request: ${error.message}`);
       } else {
-        console.log(`Successfully saved action ${type} for:`, targetStudent.full_name);
+        toast.success(`Friend request sent to ${targetStudent.full_name || 'peer'}!`, {
+          icon: '✨'
+        });
+        // Smoothly move to next card
+        setCurrentIndex((prev) => prev + 1);
       }
     } catch (err) {
-      console.error('Exception error:', err);
+      console.error('Exception while sending friend request:', err);
+      toast.error('An unexpected error occurred.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -70,14 +144,33 @@ export default function MatchingCard() {
   if (loading) {
     return (
       <div className="w-full max-w-sm min-h-[460px] bg-white rounded-3xl border border-gray-200/80 shadow-sm flex flex-col items-center justify-center space-y-3 p-8">
-        <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin" />
         <p className="text-slate-500 font-medium text-sm">Loading peer profiles...</p>
       </div>
     );
   }
 
-  // When all student profiles have been reviewed
-  if (!students || currentIndex >= students.length) {
+  // Error state
+  if (errorMsg) {
+    return (
+      <div className="w-full max-w-sm min-h-[460px] bg-white rounded-3xl border border-gray-200/80 shadow-sm flex flex-col items-center justify-center text-center p-8 space-y-4">
+        <div className="w-14 h-14 bg-red-50 text-red-600 rounded-full flex items-center justify-center text-2xl font-bold">
+          ⚠️
+        </div>
+        <h3 className="text-base font-bold text-gray-900">Failed to load profiles</h3>
+        <p className="text-xs text-gray-500">{errorMsg}</p>
+        <button
+          onClick={handleRefresh}
+          className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow-sm transition cursor-pointer"
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
+
+  // Empty state: All profiles viewed
+  if (!students || students.length === 0 || currentIndex >= students.length) {
     return (
       <div className="w-full max-w-sm min-h-[460px] flex items-center justify-center">
         <div className="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-md border border-slate-100">
@@ -85,12 +178,15 @@ export default function MatchingCard() {
             ✓
           </div>
           <h2 className="text-xl font-bold text-slate-800 mb-2">All profiles viewed!</h2>
-          <p className="text-sm text-slate-500 mb-6">No new friends to show right now.</p>
+          <p className="text-xs text-slate-500 mb-6 leading-relaxed">
+            You have connected or viewed all available student peers for now. Check back later or view your pending invitations in Your Profile!
+          </p>
           <button
-            onClick={() => setCurrentIndex(0)}
-            className="w-full py-3 px-4 bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-md shadow-red-200"
+            onClick={handleRefresh}
+            className="w-full py-3 px-4 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition duration-200 cursor-pointer shadow-md shadow-red-200 flex items-center justify-center gap-2"
           >
-            Restart
+            <span>🔄</span>
+            <span>Refresh Peer List</span>
           </button>
         </div>
       </div>
@@ -98,28 +194,47 @@ export default function MatchingCard() {
   }
 
   const currentStudent = students[currentIndex];
-  const avatarUrl = currentStudent?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${currentStudent?.full_name || 'HUST'}`;
+  const avatarUrl =
+    currentStudent?.avatar_url ||
+    `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+      currentStudent?.full_name || currentStudent?.email || 'HUST'
+    )}`;
+  const roleLabel = formatRole(currentStudent?.role);
+  const interestsList = parseTags(currentStudent?.interests);
 
   // Render peer profile card
   return (
     <div className="w-full max-w-sm flex flex-col items-center">
       {/* Main Card Container */}
       <div className="w-full bg-white rounded-3xl shadow-lg border border-slate-100 overflow-hidden flex flex-col hover:shadow-xl transition-shadow duration-200">
-        
         {/* Profile Avatar */}
         <div className="relative w-full h-80 bg-slate-100">
           <img
             src={avatarUrl}
-            alt={currentStudent.full_name}
+            alt={currentStudent.full_name || 'Peer'}
             className="w-full h-full object-cover"
+            onError={(e) => {
+              e.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+                currentStudent.full_name || 'HUST'
+              )}`;
+            }}
           />
           <div className="absolute top-4 left-4">
-            <span className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
-              currentStudent.role === 'local' 
-                ? 'bg-blue-600/90 text-white backdrop-blur-sm' 
-                : 'bg-emerald-600/90 text-white backdrop-blur-sm'
-            }`}>
-              {currentStudent.role === 'local' ? 'Local Student' : 'Exchange Student'}
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-semibold tracking-wide backdrop-blur-md shadow-xs ${
+                currentStudent.role === 'local' || currentStudent.role === 'student'
+                  ? 'bg-blue-600/90 text-white'
+                  : 'bg-emerald-600/90 text-white'
+              }`}
+            >
+              {roleLabel}
+            </span>
+          </div>
+
+          {/* Remaining counter badge */}
+          <div className="absolute top-4 right-4">
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-black/50 text-white backdrop-blur-md">
+              {currentIndex + 1} / {students.length}
             </span>
           </div>
         </div>
@@ -127,31 +242,64 @@ export default function MatchingCard() {
         {/* Student Information */}
         <div className="p-6 flex flex-col gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">{currentStudent.full_name}</h1>
-            <p className="text-xs text-slate-400 mt-0.5">{currentStudent.email}</p>
+            <h1 className="text-2xl font-bold text-slate-900 leading-tight">
+              {currentStudent.full_name || 'HUST Student'}
+            </h1>
+            {currentStudent.faculty ? (
+              <p className="text-xs text-red-700 font-medium mt-1 flex items-center gap-1">
+                <span>🎓</span>
+                <span>{currentStudent.faculty}</span>
+              </p>
+            ) : currentStudent.email ? (
+              <p className="text-xs text-slate-400 mt-1">{currentStudent.email}</p>
+            ) : null}
           </div>
 
-          <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">
-            {currentStudent.bio || 'Bio not updated.'}
+          <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100 italic">
+            &ldquo;{currentStudent.bio || 'Passionate about cultural exchange and learning together.'}&rdquo;
           </p>
+
+          {/* Interests & Skills Tags */}
+          {interestsList.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {interestsList.slice(0, 4).map((tag, i) => (
+                <span
+                  key={i}
+                  className="text-[10px] bg-red-50 text-red-700 border border-red-100 px-2.5 py-0.5 rounded-full font-medium"
+                >
+                  ✨ {tag}
+                </span>
+              ))}
+            </div>
+          )}
 
           {/* Action Buttons: Pass and Connect */}
           <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-100">
             <button
+              type="button"
+              disabled={submitting}
               onClick={() => handleAction('pass')}
-              className="w-full py-3 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 hover:border-slate-300 transition duration-150 active:scale-95 cursor-pointer"
+              className="w-full py-3 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 hover:border-slate-300 transition duration-150 active:scale-95 cursor-pointer text-xs sm:text-sm disabled:opacity-50"
             >
               Pass
             </button>
             <button
+              type="button"
+              disabled={submitting}
               onClick={() => handleAction('connect')}
-              className="w-full py-3 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 shadow-md shadow-red-200 transition duration-150 active:scale-95 cursor-pointer"
+              className="w-full py-3 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 shadow-md shadow-red-200 transition duration-150 active:scale-95 cursor-pointer text-xs sm:text-sm flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
-              Connect
+              {submitting ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <>
+                  <span>🤝</span>
+                  <span>Connect</span>
+                </>
+              )}
             </button>
           </div>
         </div>
-
       </div>
     </div>
   );

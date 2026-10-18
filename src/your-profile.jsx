@@ -1,138 +1,14 @@
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../supabase-client';
-
-// Initial Mock Data for Friends (2-3 realistic sample friends)
-const INITIAL_FRIENDS = [
-  {
-    id: 'friend-chloe',
-    full_name: 'Chloe Martin',
-    avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-    faculty: 'School of International Education (SIE)',
-    role: 'Exchange Student 🇫🇷',
-    bio: 'Exchange student from Paris. Loving Vietnamese coffee and looking for tech & language buddies!',
-    interests: ['Language Exchange', 'Cultural Exchange', 'Photography'],
-    status: 'Active now',
-    isOnline: true,
-    matchedDate: 'Matched 3 days ago'
-  },
-  {
-    id: 'friend-nam',
-    full_name: 'Nguyễn Hoàng Nam',
-    avatar_url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=200&auto=format&fit=crop&q=80',
-    faculty: 'School of Information and Communication Technology (SoICT)',
-    role: 'HUST Student 🇻🇳',
-    bio: 'Senior IT student. Passionate about AI/ML, competitive programming, and badminton.',
-    interests: ['Web Development', 'AI / Machine Learning', 'Badminton'],
-    status: 'Active 2h ago',
-    isOnline: false,
-    matchedDate: 'Matched 1 week ago'
-  },
-  {
-    id: 'friend-phuong',
-    full_name: 'Trần Thị Mai Phương',
-    avatar_url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=200&auto=format&fit=crop&q=80',
-    faculty: 'School of Electrical and Electronic Engineering (SEEE)',
-    role: 'HUST Student 🇻🇳',
-    bio: 'Embedded systems enthusiast & IELTS 7.5. Looking for study partners at Ta Quang Buu library.',
-    interests: ['Embedded Systems', 'IoT', 'English Speaking'],
-    status: 'Active yesterday',
-    isOnline: false,
-    matchedDate: 'Matched 2 weeks ago'
-  }
-];
-
-// Initial Mock Data for Received Requests (1-2 sample incoming requests)
-const INITIAL_RECEIVED_REQUESTS = [
-  {
-    id: 'rec-liam',
-    full_name: 'Liam Smith',
-    avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
-    faculty: 'School of Economics and Management (SEM)',
-    role: 'Exchange Student 🇦🇺',
-    bio: 'Business analytics exchange student. Eager to explore Hanoi street food and practice Vietnamese!',
-    interests: ['Language Exchange', 'Basketball', 'Street Food'],
-    note: 'Hey! Loved your profile on Find Peers. Would love to grab coffee and study together!',
-    time: '2 hours ago'
-  },
-  {
-    id: 'rec-kiet',
-    full_name: 'Lê Tuấn Kiệt',
-    avatar_url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&auto=format&fit=crop&q=80',
-    faculty: 'School of Mechanical Engineering (SME)',
-    role: 'HUST Student 🇻🇳',
-    bio: 'Mechatronics senior. Enthusiastic about robotics, 3D printing, and marathon running.',
-    interests: ['Robotics', 'CAD/CAM', 'Running'],
-    note: 'Saw you are also interested in tech projects. Let us team up for the upcoming hackathon!',
-    time: 'Yesterday'
-  }
-];
-
-// Initial Mock Data for Sent Requests (1-2 sample pending outgoing requests)
-const INITIAL_SENT_REQUESTS = [
-  {
-    id: 'sent-sarah',
-    full_name: 'Sarah Jenkins',
-    avatar_url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&auto=format&fit=crop&q=80',
-    faculty: 'School of Foreign Languages (SOFL)',
-    role: 'Exchange Student 🇬🇧',
-    bio: 'Linguistics major interested in Vietnamese culture, acoustic guitar, and street food tours.',
-    interests: ['Cultural Exchange', 'Guitar & Music', 'Coffee Tour'],
-    sentTime: 'Sent 2 days ago',
-    status: 'Pending...'
-  },
-  {
-    id: 'sent-duc',
-    full_name: 'Đỗ Minh Đức',
-    avatar_url: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=200&auto=format&fit=crop&q=80',
-    faculty: 'School of Information and Communication Technology (SoICT)',
-    role: 'HUST Student 🇻🇳',
-    bio: 'Data science learner. Interested in algorithm challenges and library study marathons.',
-    interests: ['AI / Machine Learning', 'Competitive Programming'],
-    sentTime: 'Sent yesterday',
-    status: 'Pending...'
-  }
-];
-
-// Parser helpers
-const parseTags = (val) => {
-  if (!val) return [];
-  if (Array.isArray(val)) return val;
-  if (typeof val === 'string') {
-    try {
-      const parsed = JSON.parse(val);
-      if (Array.isArray(parsed)) return parsed;
-    } catch {
-      // Not JSON
-    }
-    return val.split(',').map((s) => s.trim()).filter(Boolean);
-  }
-  return [];
-};
-
-const parseAvailability = (val) => {
-  if (!val) return [];
-  if (Array.isArray(val)) return val;
-  if (typeof val === 'object') {
-    const items = [];
-    if (Array.isArray(val.days)) items.push(...val.days);
-    if (Array.isArray(val.time_slots)) items.push(...val.time_slots);
-    if (val.preferred_mode) items.push(val.preferred_mode);
-    if (items.length > 0) return items;
-    return Object.values(val).filter((v) => typeof v === 'string');
-  }
-  if (typeof val === 'string') {
-    try {
-      const parsed = JSON.parse(val);
-      if (Array.isArray(parsed)) return parsed;
-      if (typeof parsed === 'object') return parseAvailability(parsed);
-    } catch {
-      // Not JSON
-    }
-    return val.split(',').map((s) => s.trim()).filter(Boolean);
-  }
-  return [];
-};
+import {
+  getProfileById,
+  getProfilesByIds,
+  parseTags,
+  parseAvailability,
+  formatRole,
+  formatTimeAgo
+} from './profile-service';
 
 export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers }) {
   // Profile state
@@ -149,41 +25,52 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
 
   // Connections Hub state
   const [activeTab, setActiveTab] = useState('friends'); // 'friends' | 'received' | 'sent'
-  const [friends, setFriends] = useState(INITIAL_FRIENDS);
-  const [receivedRequests, setReceivedRequests] = useState(INITIAL_RECEIVED_REQUESTS);
-  const [sentRequests, setSentRequests] = useState(INITIAL_SENT_REQUESTS);
+  const [friends, setFriends] = useState([]);
+  const [receivedRequests, setReceivedRequests] = useState([]);
+  const [sentRequests, setSentRequests] = useState([]);
+  const [connectionsLoading, setConnectionsLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Chat Modal state
   const [activeChatFriend, setActiveChatFriend] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
 
-  // 1. Fetch user profile from Supabase
+  // Fetch user profile and connections data from real Supabase tables
   useEffect(() => {
     let isMounted = true;
 
-    async function fetchUserProfile() {
-      if (!user) return;
-      setProfileLoading(true);
+    async function loadProfileAndConnections() {
+      if (!user) {
+        if (isMounted) {
+          setProfileLoading(false);
+          setConnectionsLoading(false);
+        }
+        return;
+      }
 
+      // 1. Fetch user profile
       try {
-        const { data, error } = await supabase
-          .from('users')
-          .select('*')
-          .eq('id', user.id)
-          .maybeSingle();
-
+        const { data, error } = await getProfileById(user.id);
         if (error) {
-          console.error('Error fetching profile:', error.message);
+          console.warn('Notice fetching profile in YourProfile:', error.message);
         }
 
-        const fallbackName = user.user_metadata?.full_name || user.email?.split('@')[0] || 'HUST Student';
-        const defaultAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(fallbackName)}`;
+        const fallbackName =
+          user.user_metadata?.full_name || user.email?.split('@')[0] || 'HUST Student';
+        const defaultAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+          fallbackName
+        )}`;
 
         const loadedName = data?.full_name || fallbackName;
         const loadedAvatar = data?.avatar_url || defaultAvatar;
-        const loadedFaculty = data?.faculty || 'School of Information and Communication Technology (SoICT)';
-        const loadedBio = data?.bio || 'HUST student passionate about cross-cultural exchange and collaborative learning. Always open for study sessions and coffee!';
+        const loadedFaculty =
+          data?.faculty ||
+          data?.major ||
+          'School of Information and Communication Technology (SoICT)';
+        const loadedBio =
+          data?.bio ||
+          'HUST student passionate about cross-cultural exchange and collaborative learning. Always open for study sessions and coffee!';
         const loadedAvailability = parseAvailability(data?.availability);
         const loadedInterests = parseTags(data?.interests);
 
@@ -193,74 +80,261 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
             avatar_url: loadedAvatar,
             faculty: loadedFaculty,
             bio: loadedBio,
-            role: data?.role ? (data.role.charAt(0).toUpperCase() + data.role.slice(1)) : 'HUST Student',
-            availability: loadedAvailability.length > 0 ? loadedAvailability : ['Weekday Evenings', 'Weekends', 'Flexible'],
-            interests: loadedInterests.length > 0 ? loadedInterests : ['Web Development', 'AI / Machine Learning', 'Badminton', 'Language Exchange']
+            role: formatRole(data?.role),
+            availability:
+              loadedAvailability.length > 0
+                ? loadedAvailability
+                : ['Weekday Evenings', 'Weekends', 'Flexible'],
+            interests:
+              loadedInterests.length > 0
+                ? loadedInterests
+                : ['Web Development', 'AI / Machine Learning', 'Badminton', 'Language Exchange']
           });
+          setProfileLoading(false);
         }
       } catch (err) {
         console.error('Exception fetching profile in YourProfile:', err);
-      } finally {
         if (isMounted) setProfileLoading(false);
+      }
+
+      // 2. Fetch connections (Received, Sent, Friends)
+      try {
+        // Query A: Received Requests (receiver_id = user.id, status = 'pending')
+        const pReceived = supabase
+          .from('friend_requests')
+          .select('*')
+          .eq('receiver_id', user.id)
+          .eq('status', 'pending')
+          .order('created_at', { ascending: false });
+
+        // Query B: Sent Requests (sender_id = user.id, status = 'pending')
+        const pSent = supabase
+          .from('friend_requests')
+          .select('*')
+          .eq('sender_id', user.id)
+          .eq('status', 'pending')
+          .order('created_at', { ascending: false });
+
+        // Query C: Friends (status = 'accepted' and (sender_id = user.id or receiver_id = user.id))
+        const pFriends = supabase
+          .from('friend_requests')
+          .select('*')
+          .eq('status', 'accepted')
+          .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+          .order('created_at', { ascending: false });
+
+        const [resRec, resSent, resFriends] = await Promise.all([pReceived, pSent, pFriends]);
+
+        if (resRec.error) console.error('Error fetching received requests:', resRec.error.message);
+        if (resSent.error) console.error('Error fetching sent requests:', resSent.error.message);
+        if (resFriends.error) console.error('Error fetching friends:', resFriends.error.message);
+
+        const recRows = resRec.data || [];
+        const sentRows = resSent.data || [];
+        const friendRows = resFriends.data || [];
+
+        // Collect all related user IDs to fetch their profiles
+        const userIdsToFetch = new Set();
+        recRows.forEach((r) => r.sender_id && userIdsToFetch.add(r.sender_id));
+        sentRows.forEach((r) => r.receiver_id && userIdsToFetch.add(r.receiver_id));
+        friendRows.forEach((r) => {
+          const friendId = r.sender_id === user.id ? r.receiver_id : r.sender_id;
+          if (friendId) userIdsToFetch.add(friendId);
+        });
+
+        // Fetch profiles in batch
+        const profileMap = new Map();
+        if (userIdsToFetch.size > 0) {
+          const { data: profilesData } = await getProfilesByIds(Array.from(userIdsToFetch));
+          if (profilesData && Array.isArray(profilesData)) {
+            profilesData.forEach((p) => {
+              if (p && p.id) profileMap.set(p.id, p);
+            });
+          }
+        }
+
+        // Map Received Requests
+        const formattedReceived = recRows.map((r) => {
+          const p = profileMap.get(r.sender_id) || {};
+          const fallbackName = p.full_name || 'HUST Peer';
+          return {
+            id: r.id,
+            sender_id: r.sender_id,
+            full_name: fallbackName,
+            avatar_url:
+              p.avatar_url ||
+              `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(fallbackName)}`,
+            faculty: p.faculty || p.major || 'HUST Student',
+            role: formatRole(p.role),
+            bio: p.bio || '',
+            interests: parseTags(p.interests),
+            time: formatTimeAgo(r.created_at)
+          };
+        });
+
+        // Map Sent Requests
+        const formattedSent = sentRows.map((r) => {
+          const p = profileMap.get(r.receiver_id) || {};
+          const fallbackName = p.full_name || 'HUST Peer';
+          return {
+            id: r.id,
+            receiver_id: r.receiver_id,
+            full_name: fallbackName,
+            avatar_url:
+              p.avatar_url ||
+              `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(fallbackName)}`,
+            faculty: p.faculty || p.major || 'HUST Student',
+            role: formatRole(p.role),
+            bio: p.bio || '',
+            interests: parseTags(p.interests),
+            sentTime: formatTimeAgo(r.created_at),
+            status: 'Pending...'
+          };
+        });
+
+        // Map Friends
+        const formattedFriends = friendRows.map((r) => {
+          const friendId = r.sender_id === user.id ? r.receiver_id : r.sender_id;
+          const p = profileMap.get(friendId) || {};
+          const fallbackName = p.full_name || 'HUST Friend';
+          return {
+            id: friendId,
+            requestId: r.id,
+            full_name: fallbackName,
+            avatar_url:
+              p.avatar_url ||
+              `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(fallbackName)}`,
+            faculty: p.faculty || p.major || 'HUST Student',
+            role: formatRole(p.role),
+            bio: p.bio || '',
+            interests: parseTags(p.interests),
+            status: 'Active on HUSTMATE',
+            isOnline: true,
+            matchedDate: r.created_at ? formatTimeAgo(r.created_at) : 'Connected'
+          };
+        });
+
+        if (isMounted) {
+          setReceivedRequests(formattedReceived);
+          setSentRequests(formattedSent);
+          setFriends(formattedFriends);
+          setConnectionsLoading(false);
+        }
+      } catch (err) {
+        console.error('Exception fetching connections:', err);
+        if (isMounted) setConnectionsLoading(false);
       }
     }
 
-    fetchUserProfile();
+    loadProfileAndConnections();
 
     return () => {
       isMounted = false;
     };
-  }, [user]);
+  }, [user, refreshKey]);
 
-  // 2. Action: Accept Received Friend Request
-  const handleAcceptRequest = (request) => {
-    // Remove from received requests
-    setReceivedRequests((prev) => prev.filter((r) => r.id !== request.id));
-
-    // Add to friends list
-    const newFriend = {
-      id: `friend-${request.id}`,
-      full_name: request.full_name,
-      avatar_url: request.avatar_url,
-      faculty: request.faculty,
-      role: request.role || 'HUST Peer',
-      bio: request.bio || '',
-      interests: request.interests || [],
-      status: 'Active now',
-      isOnline: true,
-      matchedDate: 'Just now'
-    };
-
-    setFriends((prev) => [newFriend, ...prev]);
-
-    // Toast notification
-    toast.success(`You and ${request.full_name} are now connected!`, {
-      icon: '🎉',
-      duration: 3500
-    });
+  const handleManualRefresh = () => {
+    setConnectionsLoading(true);
+    setRefreshKey((k) => k + 1);
   };
 
-  // 3. Action: Decline Received Friend Request
-  const handleDeclineRequest = (request) => {
-    setReceivedRequests((prev) => prev.filter((r) => r.id !== request.id));
+  // 3. Action: Accept Received Friend Request
+  const handleAcceptRequest = async (request) => {
+    try {
+      const { error } = await supabase
+        .from('friend_requests')
+        .update({ status: 'accepted' })
+        .eq('id', request.id);
 
-    toast(`Declined request from ${request.full_name}.`, {
-      icon: '👋',
-      duration: 2500
-    });
+      if (error) {
+        console.error('Error accepting friend request:', error.message);
+        toast.error(`Failed to accept: ${error.message}`);
+        return;
+      }
+
+      // Remove from received requests
+      setReceivedRequests((prev) => prev.filter((r) => r.id !== request.id));
+
+      // Add to friends list
+      const newFriend = {
+        id: request.sender_id,
+        requestId: request.id,
+        full_name: request.full_name,
+        avatar_url: request.avatar_url,
+        faculty: request.faculty,
+        role: request.role,
+        bio: request.bio,
+        interests: request.interests,
+        status: 'Active now',
+        isOnline: true,
+        matchedDate: 'Just now'
+      };
+
+      setFriends((prev) => [newFriend, ...prev]);
+
+      toast.success(`You and ${request.full_name} are now connected!`, {
+        icon: '🎉',
+        duration: 3500
+      });
+    } catch (err) {
+      console.error('Exception accepting request:', err);
+      toast.error('An unexpected error occurred.');
+    }
   };
 
-  // 4. Action: Withdraw Sent Request
-  const handleCancelSentRequest = (request) => {
-    setSentRequests((prev) => prev.filter((r) => r.id !== request.id));
+  // 4. Action: Decline Received Friend Request
+  const handleDeclineRequest = async (request) => {
+    try {
+      const { error } = await supabase
+        .from('friend_requests')
+        .update({ status: 'declined' })
+        .eq('id', request.id);
 
-    toast(`Withdrew request to ${request.full_name}.`, {
-      icon: '↩️',
-      duration: 2500
-    });
+      if (error) {
+        console.error('Error declining friend request:', error.message);
+        toast.error(`Failed to decline: ${error.message}`);
+        return;
+      }
+
+      setReceivedRequests((prev) => prev.filter((r) => r.id !== request.id));
+
+      toast(`Declined request from ${request.full_name}.`, {
+        icon: '👋',
+        duration: 2500
+      });
+    } catch (err) {
+      console.error('Exception declining request:', err);
+      toast.error('An unexpected error occurred.');
+    }
   };
 
-  // 5. Action: Open Chat with Friend
+  // 5. Action: Withdraw Sent Request
+  const handleCancelSentRequest = async (request) => {
+    try {
+      const { error } = await supabase
+        .from('friend_requests')
+        .delete()
+        .eq('id', request.id);
+
+      if (error) {
+        console.error('Error withdrawing request:', error.message);
+        toast.error(`Failed to withdraw: ${error.message}`);
+        return;
+      }
+
+      setSentRequests((prev) => prev.filter((r) => r.id !== request.id));
+
+      toast(`Withdrew request to ${request.full_name}.`, {
+        icon: '↩️',
+        duration: 2500
+      });
+    } catch (err) {
+      console.error('Exception withdrawing request:', err);
+      toast.error('An unexpected error occurred.');
+    }
+  };
+
+  // 6. Action: Open Chat with Friend
   const handleOpenChat = (friend) => {
     setActiveChatFriend(friend);
     setChatMessages([
@@ -390,14 +464,18 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
             {/* Quick Stats Counter Bar */}
             <div className="grid grid-cols-2 gap-3 py-4 border-b border-gray-100 my-2">
               <div className="bg-gray-50 rounded-2xl p-3 text-center border border-gray-100/80">
-                <div className="text-2xl font-black text-red-600">{friends.length}</div>
+                <div className="text-2xl font-black text-red-600">
+                  {connectionsLoading ? '...' : friends.length}
+                </div>
                 <div className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider mt-0.5">
                   Friends
                 </div>
               </div>
 
               <div className="bg-gray-50 rounded-2xl p-3 text-center border border-gray-100/80">
-                <div className="text-2xl font-black text-amber-600">{receivedRequests.length}</div>
+                <div className="text-2xl font-black text-amber-600">
+                  {connectionsLoading ? '...' : receivedRequests.length}
+                </div>
                 <div className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider mt-0.5">
                   Pending Requests
                 </div>
@@ -486,7 +564,7 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
                 <div className="flex items-center gap-2">
                   <h2 className="text-xl font-bold text-gray-900">Connections Hub</h2>
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">
-                    {friends.length + receivedRequests.length} Total
+                    {connectionsLoading ? '...' : `${friends.length + receivedRequests.length} Total`}
                   </span>
                 </div>
                 <p className="text-xs text-gray-500 mt-0.5">
@@ -494,16 +572,29 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
                 </p>
               </div>
 
-              {onNavigateToFindPeers && (
+              <div className="flex items-center gap-2 self-start sm:self-auto">
                 <button
                   type="button"
-                  onClick={onNavigateToFindPeers}
-                  className="text-xs font-semibold text-red-600 hover:text-red-700 flex items-center gap-1 self-start sm:self-auto cursor-pointer"
+                  onClick={handleManualRefresh}
+                  disabled={connectionsLoading}
+                  className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-gray-100 rounded-lg transition cursor-pointer text-xs flex items-center gap-1 font-medium disabled:opacity-40"
+                  title="Refresh connections"
                 >
-                  <span>Explore Find Peers</span>
-                  <span>→</span>
+                  <span className={connectionsLoading ? 'animate-spin' : ''}>🔄</span>
+                  <span>Refresh</span>
                 </button>
-              )}
+
+                {onNavigateToFindPeers && (
+                  <button
+                    type="button"
+                    onClick={onNavigateToFindPeers}
+                    className="text-xs font-semibold text-red-600 hover:text-red-700 flex items-center gap-1 cursor-pointer ml-1"
+                  >
+                    <span>Find Peers</span>
+                    <span>→</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Sub-Tabs: 3 Distinct Tabs */}
@@ -573,237 +664,263 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
 
             {/* Tab Contents */}
             <div className="space-y-4 min-h-[380px]">
-              {/* TAB 1: MY FRIENDS */}
-              {activeTab === 'friends' && (
-                <div className="space-y-3.5">
-                  {friends.length === 0 ? (
-                    <div className="text-center py-12 px-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
-                      <div className="w-14 h-14 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl font-bold">
-                        👥
-                      </div>
-                      <h3 className="text-sm font-bold text-gray-800">No friends added yet</h3>
-                      <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
-                        Head over to Find Peers to swipe and connect with local and international students!
-                      </p>
-                      {onNavigateToFindPeers && (
-                        <button
-                          type="button"
-                          onClick={onNavigateToFindPeers}
-                          className="mt-4 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
-                        >
-                          Find Peers Now
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    friends.map((friend) => (
-                      <div
-                        key={friend.id}
-                        className="bg-white hover:bg-gray-50/80 p-4 rounded-2xl border border-gray-200/90 shadow-2xs transition flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
-                      >
-                        <div className="flex items-center gap-3.5">
-                          <div className="relative shrink-0">
-                            <img
-                              src={friend.avatar_url}
-                              alt={friend.full_name}
-                              className="w-13 h-13 rounded-full object-cover border border-gray-200 bg-white shadow-xs"
-                            />
-                            {friend.isOnline && (
-                              <span
-                                className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full"
-                                title="Active Now"
-                              />
-                            )}
-                          </div>
-
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h4 className="text-sm font-bold text-gray-900">{friend.full_name}</h4>
-                              <span className="text-[10px] px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md font-medium">
-                                {friend.role}
-                              </span>
-                            </div>
-
-                            <p className="text-xs text-gray-600 line-clamp-1">{friend.faculty}</p>
-
-                            <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-                              {friend.interests?.slice(0, 3).map((item, i) => (
-                                <span
-                                  key={i}
-                                  className="text-[10px] bg-red-50 text-red-700 border border-red-100 px-2 py-0.5 rounded-full font-medium"
-                                >
-                                  {item}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Action: Chat Button */}
-                        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 border-t sm:border-t-0 pt-2 sm:pt-0 border-gray-100 shrink-0">
-                          <span className="text-[10px] text-gray-400">{friend.status}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenChat(friend)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
-                          >
-                            <span>💬</span>
-                            <span>Chat</span>
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
+              {connectionsLoading ? (
+                <div className="py-20 flex flex-col items-center justify-center space-y-3">
+                  <div className="w-8 h-8 border-3 border-red-600 border-t-transparent rounded-full animate-spin" />
+                  <p className="text-xs text-gray-500 font-medium">Loading connections...</p>
                 </div>
-              )}
-
-              {/* TAB 2: RECEIVED REQUESTS */}
-              {activeTab === 'received' && (
-                <div className="space-y-3.5">
-                  {receivedRequests.length === 0 ? (
-                    <div className="text-center py-12 px-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
-                      <div className="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl font-bold">
-                        ✓
-                      </div>
-                      <h3 className="text-sm font-bold text-gray-800">All caught up!</h3>
-                      <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
-                        You have responded to all incoming friend requests. New requests will appear right here.
-                      </p>
-                    </div>
-                  ) : (
-                    receivedRequests.map((request) => (
-                      <div
-                        key={request.id}
-                        className="bg-white p-4.5 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/20 via-white to-white shadow-xs transition space-y-3"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={request.avatar_url}
-                              alt={request.full_name}
-                              className="w-13 h-13 rounded-full object-cover border border-gray-200 bg-white shadow-xs shrink-0"
-                            />
-                            <div>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <h4 className="text-sm font-bold text-gray-900">{request.full_name}</h4>
-                                <span className="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-800 rounded-md font-medium">
-                                  {request.role}
-                                </span>
-                              </div>
-                              <p className="text-xs text-gray-600">{request.faculty}</p>
-                              <span className="text-[10px] text-gray-400">Received {request.time}</span>
-                            </div>
+              ) : (
+                <>
+                  {/* TAB 1: MY FRIENDS */}
+                  {activeTab === 'friends' && (
+                    <div className="space-y-3.5">
+                      {friends.length === 0 ? (
+                        <div className="text-center py-12 px-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                          <div className="w-14 h-14 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl font-bold">
+                            👥
                           </div>
-                        </div>
-
-                        {request.note && (
-                          <div className="bg-amber-50/70 border border-amber-100 rounded-xl p-2.5 text-xs text-amber-900 italic">
-                            &ldquo;{request.note}&rdquo;
-                          </div>
-                        )}
-
-                        {/* Interests Badges */}
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {request.interests?.map((item, i) => (
-                            <span
-                              key={i}
-                              className="text-[10px] bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full font-medium"
+                          <h3 className="text-sm font-bold text-gray-800">No friends connected yet</h3>
+                          <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+                            Head over to Find Peers to connect with local and international students at HUST!
+                          </p>
+                          {onNavigateToFindPeers && (
+                            <button
+                              type="button"
+                              onClick={onNavigateToFindPeers}
+                              className="mt-4 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl transition cursor-pointer shadow-xs"
                             >
-                              {item}
-                            </span>
-                          ))}
+                              Find Peers Now
+                            </button>
+                          )}
                         </div>
-
-                        {/* Accept and Decline Action Buttons */}
-                        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-gray-100">
-                          <button
-                            type="button"
-                            onClick={() => handleDeclineRequest(request)}
-                            className="px-4 py-2 border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-semibold rounded-xl transition cursor-pointer active:scale-95"
+                      ) : (
+                        friends.map((friend) => (
+                          <div
+                            key={friend.id}
+                            className="bg-white hover:bg-gray-50/80 p-4 rounded-2xl border border-gray-200/90 shadow-2xs transition flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
                           >
-                            Decline
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleAcceptRequest(request)}
-                            className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition cursor-pointer active:scale-95 flex items-center gap-1.5"
-                          >
-                            <span>✓</span>
-                            <span>Accept</span>
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
+                            <div className="flex items-center gap-3.5">
+                              <div className="relative shrink-0">
+                                <img
+                                  src={friend.avatar_url}
+                                  alt={friend.full_name}
+                                  className="w-13 h-13 rounded-full object-cover border border-gray-200 bg-white shadow-xs"
+                                  onError={(e) => {
+                                    e.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+                                      friend.full_name
+                                    )}`;
+                                  }}
+                                />
+                                {friend.isOnline && (
+                                  <span
+                                    className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full"
+                                    title="Active"
+                                  />
+                                )}
+                              </div>
 
-              {/* TAB 3: SENT REQUESTS */}
-              {activeTab === 'sent' && (
-                <div className="space-y-3.5">
-                  {sentRequests.length === 0 ? (
-                    <div className="text-center py-12 px-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
-                      <div className="w-14 h-14 bg-gray-100 text-gray-500 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl font-bold">
-                        📤
-                      </div>
-                      <h3 className="text-sm font-bold text-gray-800">No sent requests pending</h3>
-                      <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
-                        When you send friend requests in Find Peers, their pending response status will show here.
-                      </p>
-                      {onNavigateToFindPeers && (
-                        <button
-                          type="button"
-                          onClick={onNavigateToFindPeers}
-                          className="mt-4 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
-                        >
-                          Find Peers
-                        </button>
+                              <div className="space-y-0.5">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h4 className="text-sm font-bold text-gray-900">{friend.full_name}</h4>
+                                  <span className="text-[10px] px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md font-medium">
+                                    {friend.role}
+                                  </span>
+                                </div>
+
+                                <p className="text-xs text-gray-600 line-clamp-1">{friend.faculty}</p>
+
+                                <div className="flex items-center gap-1.5 pt-1 flex-wrap">
+                                  {friend.interests?.slice(0, 3).map((item, i) => (
+                                    <span
+                                      key={i}
+                                      className="text-[10px] bg-red-50 text-red-700 border border-red-100 px-2 py-0.5 rounded-full font-medium"
+                                    >
+                                      {item}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Action: Chat Button */}
+                            <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 border-t sm:border-t-0 pt-2 sm:pt-0 border-gray-100 shrink-0">
+                              <span className="text-[10px] text-gray-400">{friend.matchedDate}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenChat(friend)}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
+                              >
+                                <span>💬</span>
+                                <span>Chat</span>
+                              </button>
+                            </div>
+                          </div>
+                        ))
                       )}
                     </div>
-                  ) : (
-                    sentRequests.map((req) => (
-                      <div
-                        key={req.id}
-                        className="bg-white p-4 rounded-2xl border border-gray-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
-                      >
-                        <div className="flex items-center gap-3.5">
-                          <img
-                            src={req.avatar_url}
-                            alt={req.full_name}
-                            className="w-13 h-13 rounded-full object-cover border border-gray-200 bg-white shadow-xs shrink-0"
-                          />
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h4 className="text-sm font-bold text-gray-900">{req.full_name}</h4>
-                              <span className="text-[10px] px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md font-medium">
-                                {req.role}
-                              </span>
-                            </div>
-                            <p className="text-xs text-gray-600">{req.faculty}</p>
-                            <span className="text-[10px] text-gray-400">{req.sentTime}</span>
-                          </div>
-                        </div>
-
-                        {/* Pending Status Tag and Cancel Button */}
-                        <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 pt-2 sm:pt-0 border-gray-100">
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-xs font-semibold">
-                            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                            <span>Pending...</span>
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => handleCancelSentRequest(req)}
-                            className="text-xs text-gray-500 hover:text-red-600 font-semibold px-2.5 py-1 rounded-lg hover:bg-red-50 transition cursor-pointer"
-                            title="Withdraw request"
-                          >
-                            Withdraw
-                          </button>
-                        </div>
-                      </div>
-                    ))
                   )}
-                </div>
+
+                  {/* TAB 2: RECEIVED REQUESTS */}
+                  {activeTab === 'received' && (
+                    <div className="space-y-3.5">
+                      {receivedRequests.length === 0 ? (
+                        <div className="text-center py-12 px-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                          <div className="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl font-bold">
+                            ✓
+                          </div>
+                          <h3 className="text-sm font-bold text-gray-800">All caught up!</h3>
+                          <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+                            You have no pending received invitations. New incoming friend requests will appear right here.
+                          </p>
+                        </div>
+                      ) : (
+                        receivedRequests.map((request) => (
+                          <div
+                            key={request.id}
+                            className="bg-white p-4.5 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/20 via-white to-white shadow-xs transition space-y-3"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-center gap-3">
+                                <img
+                                  src={request.avatar_url}
+                                  alt={request.full_name}
+                                  className="w-13 h-13 rounded-full object-cover border border-gray-200 bg-white shadow-xs shrink-0"
+                                  onError={(e) => {
+                                    e.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+                                      request.full_name
+                                    )}`;
+                                  }}
+                                />
+                                <div>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <h4 className="text-sm font-bold text-gray-900">{request.full_name}</h4>
+                                    <span className="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-800 rounded-md font-medium">
+                                      {request.role}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-gray-600">{request.faculty}</p>
+                                  <span className="text-[10px] text-gray-400">Received {request.time}</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {request.bio && (
+                              <div className="bg-amber-50/70 border border-amber-100 rounded-xl p-2.5 text-xs text-amber-900 italic">
+                                &ldquo;{request.bio}&rdquo;
+                              </div>
+                            )}
+
+                            {/* Interests Badges */}
+                            {request.interests && request.interests.length > 0 && (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {request.interests.map((item, i) => (
+                                  <span
+                                    key={i}
+                                    className="text-[10px] bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full font-medium"
+                                  >
+                                    {item}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Accept and Decline Action Buttons */}
+                            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-gray-100">
+                              <button
+                                type="button"
+                                onClick={() => handleDeclineRequest(request)}
+                                className="px-4 py-2 border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-semibold rounded-xl transition cursor-pointer active:scale-95"
+                              >
+                                Decline
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAcceptRequest(request)}
+                                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition cursor-pointer active:scale-95 flex items-center gap-1.5"
+                              >
+                                <span>✓</span>
+                                <span>Accept</span>
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB 3: SENT REQUESTS */}
+                  {activeTab === 'sent' && (
+                    <div className="space-y-3.5">
+                      {sentRequests.length === 0 ? (
+                        <div className="text-center py-12 px-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                          <div className="w-14 h-14 bg-gray-100 text-gray-500 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl font-bold">
+                            📤
+                          </div>
+                          <h3 className="text-sm font-bold text-gray-800">No sent requests pending</h3>
+                          <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+                            When you send friend requests in Find Peers, their pending response status will show here.
+                          </p>
+                          {onNavigateToFindPeers && (
+                            <button
+                              type="button"
+                              onClick={onNavigateToFindPeers}
+                              className="mt-4 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl transition cursor-pointer shadow-xs"
+                            >
+                              Find Peers
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        sentRequests.map((req) => (
+                          <div
+                            key={req.id}
+                            className="bg-white p-4 rounded-2xl border border-gray-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+                          >
+                            <div className="flex items-center gap-3.5">
+                              <img
+                                src={req.avatar_url}
+                                alt={req.full_name}
+                                className="w-13 h-13 rounded-full object-cover border border-gray-200 bg-white shadow-xs shrink-0"
+                                onError={(e) => {
+                                  e.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+                                    req.full_name
+                                  )}`;
+                                }}
+                              />
+                              <div className="space-y-0.5">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h4 className="text-sm font-bold text-gray-900">{req.full_name}</h4>
+                                  <span className="text-[10px] px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md font-medium">
+                                    {req.role}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-gray-600">{req.faculty}</p>
+                                <span className="text-[10px] text-gray-400">Sent {req.sentTime}</span>
+                              </div>
+                            </div>
+
+                            {/* Pending Status Tag and Cancel Button */}
+                            <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 pt-2 sm:pt-0 border-gray-100">
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-xs font-semibold">
+                                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                                <span>Pending...</span>
+                              </span>
+
+                              <button
+                                type="button"
+                                onClick={() => handleCancelSentRequest(req)}
+                                className="text-xs text-gray-500 hover:text-red-600 font-semibold px-2.5 py-1 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                                title="Withdraw request"
+                              >
+                                Withdraw
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>
