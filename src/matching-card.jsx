@@ -69,9 +69,9 @@ export default function MatchingCard() {
   // Trạng thái khi đang tải dữ liệu (Loading Spinner cho bước 5.1)
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center space-y-3">
+      <div className="w-full max-w-sm min-h-[460px] bg-white rounded-3xl border border-gray-200/80 shadow-sm flex flex-col items-center justify-center space-y-3 p-8">
         <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-slate-500 font-medium text-sm">Loading information...</p>
+        <p className="text-slate-500 font-medium text-sm">Loading peer profiles...</p>
       </div>
     );
   }
@@ -79,16 +79,16 @@ export default function MatchingCard() {
   // Khi đã quẹt hết danh sách sinh viên
   if (!students || currentIndex >= students.length) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl p-8 max-w-sm w-full text-center shadow-sm border border-slate-100">
+      <div className="w-full max-w-sm min-h-[460px] flex items-center justify-center">
+        <div className="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-md border border-slate-100">
           <div className="w-16 h-16 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
             ✓
           </div>
           <h2 className="text-xl font-bold text-slate-800 mb-2">All profiles viewed!</h2>
-          <p className="text-sm text-slate-500 mb-6">No new friends to show.</p>
+          <p className="text-sm text-slate-500 mb-6">No new friends to show right now.</p>
           <button
             onClick={() => setCurrentIndex(0)}
-            className="w-full py-3 px-4 bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl transition duration-200"
+            className="w-full py-3 px-4 bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl transition duration-200 cursor-pointer shadow-md shadow-red-200"
           >
             Restart
           </button>
@@ -102,9 +102,9 @@ export default function MatchingCard() {
 
   // Giao diện hiển thị thẻ kết nối
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
+    <div className="w-full max-w-sm flex flex-col items-center">
       {/* Khung Card chính */}
-      <div className="w-full max-w-sm bg-white rounded-3xl shadow-lg border border-slate-100 overflow-hidden flex flex-col">
+      <div className="w-full bg-white rounded-3xl shadow-lg border border-slate-100 overflow-hidden flex flex-col hover:shadow-xl transition-shadow duration-200">
         
         {/* Ảnh đại diện */}
         <div className="relative w-full h-80 bg-slate-100">
@@ -139,13 +139,13 @@ export default function MatchingCard() {
           <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-100">
             <button
               onClick={() => handleAction('pass')}
-              className="w-full py-3 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 hover:border-slate-300 transition duration-150 active:scale-95"
+              className="w-full py-3 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 hover:border-slate-300 transition duration-150 active:scale-95 cursor-pointer"
             >
               Bỏ qua
             </button>
             <button
               onClick={() => handleAction('connect')}
-              className="w-full py-3 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 shadow-md shadow-red-200 transition duration-150 active:scale-95"
+              className="w-full py-3 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 shadow-md shadow-red-200 transition duration-150 active:scale-95 cursor-pointer"
             >
               Kết nối
             </button>

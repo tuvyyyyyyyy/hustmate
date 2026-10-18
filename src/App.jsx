@@ -5,6 +5,7 @@ import MatchingCard from './matching-card';
 import AIChatBuddy from './ai-chat-buddy';
 import EditProfile from './edit-profile';
 import HangoutsFeed from './hangouts-feed';
+import LocalGuide from './local-guide';
 import { supabase } from '../supabase-client';
 
 function App() {
@@ -12,6 +13,7 @@ function App() {
   const [currentView, setCurrentView] = useState('matching'); // 'matching' | 'hangouts' | 'profile'
   const [profileAvatar, setProfileAvatar] = useState('');
   const [profileName, setProfileName] = useState('');
+  const [hangoutPrefill, setHangoutPrefill] = useState(null);
 
   const loadUserProfilePreview = async (userId) => {
     try {
@@ -56,6 +58,24 @@ function App() {
     setCurrentView('matching');
   };
 
+  // Navigate from Local Guide to creating a Hangout post
+  const handleNavigateToHangouts = (place) => {
+    let hangoutCategory = '☕ Coffee & Chat';
+    if (place.category?.includes('Cheap Eats')) {
+      hangoutCategory = '🍜 Food & Street Life';
+    } else if (place.category?.includes('Printing')) {
+      hangoutCategory = '📚 Study Buddy';
+    }
+
+    setHangoutPrefill({
+      title: `Hang out at ${place.name}!`,
+      category: hangoutCategory,
+      location: `${place.name} - ${place.address}`,
+      description: `Join me at ${place.name}: ${place.highlight} (Price: ${place.price}).`
+    });
+    setCurrentView('hangouts');
+  };
+
   if (!user) {
     return (
       <>
@@ -72,7 +92,7 @@ function App() {
       <Toaster position="top-center" />
 
       {/* Navigation Bar */}
-      <header className="bg-white rounded-2xl shadow-sm border border-gray-200/80 max-w-5xl mx-auto mb-6 px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <header className="bg-white rounded-2xl shadow-sm border border-gray-200/80 max-w-6xl mx-auto mb-6 px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
         {/* Logo & Platform Name */}
         <div 
           onClick={() => setCurrentView('matching')}
@@ -157,15 +177,35 @@ function App() {
       </header>
 
       {/* Main Content Area */}
-      <main className="max-w-5xl mx-auto">
-        {currentView === 'matching' && <MatchingCard />}
+      <main className="max-w-6xl mx-auto">
+        {/* Tab 1: Find Peers - Bố cục 2 cột (Matching Card + HUST Local Guide & Tips) */}
+        {currentView === 'matching' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Cột trái: Thẻ Matching Card */}
+            <section className="lg:col-span-5 flex flex-col items-center">
+              <MatchingCard />
+            </section>
+
+            {/* Cột phải: HUST Local Guide & Tips Sidebar */}
+            <aside className="lg:col-span-7">
+              <LocalGuide onNavigateToHangouts={handleNavigateToHangouts} />
+            </aside>
+          </div>
+        )}
+
+        {/* Tab 2: Hangouts Feed */}
         {currentView === 'hangouts' && (
           <HangoutsFeed
+            key={hangoutPrefill ? hangoutPrefill.location : 'hangouts'}
             user={user}
             profileName={profileName}
             profileAvatar={profileAvatar}
+            initialPrefill={hangoutPrefill}
+            onClearPrefill={() => setHangoutPrefill(null)}
           />
         )}
+
+        {/* Tab 3: Edit Profile */}
         {currentView === 'profile' && (
           <EditProfile
             user={user}

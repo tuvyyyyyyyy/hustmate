@@ -46,24 +46,29 @@ const getCategoryStyle = (category = '') => {
   };
 };
 
-export default function HangoutsFeed({ user, profileName, profileAvatar }) {
+export default function HangoutsFeed({ user, profileName, profileAvatar, initialPrefill, onClearPrefill }) {
   const [hangouts, setHangouts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isCreateOpen, setIsCreateOpen] = useState(Boolean(initialPrefill));
   const [selectedHangoutForJoin, setSelectedHangoutForJoin] = useState(null);
   const [joinedHangoutIds, setJoinedHangoutIds] = useState(new Set());
 
   // Form states
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('☕ Coffee & Chat');
-  const [location, setLocation] = useState('');
+  const [title, setTitle] = useState(initialPrefill?.title || '');
+  const [category, setCategory] = useState(initialPrefill?.category || '☕ Coffee & Chat');
+  const [location, setLocation] = useState(initialPrefill?.location || '');
   const [time, setTime] = useState('');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(initialPrefill?.description || '');
   const [publishing, setPublishing] = useState(false);
+
+  const handleCloseCreateModal = () => {
+    setIsCreateOpen(false);
+    if (onClearPrefill) onClearPrefill();
+  };
 
   // Join message
   const [joinMessage, setJoinMessage] = useState("Hi! I'd love to join this hangout. Count me in!");
@@ -219,7 +224,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar }) {
         setLocation('');
         setTime('');
         setDescription('');
-        setIsCreateOpen(false);
+        handleCloseCreateModal();
 
         // Auto reload list
         await fetchHangouts();
@@ -525,7 +530,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar }) {
               </div>
               <button
                 type="button"
-                onClick={() => setIsCreateOpen(false)}
+                onClick={handleCloseCreateModal}
                 className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 transition cursor-pointer"
               >
                 ✕
@@ -641,7 +646,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar }) {
               <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setIsCreateOpen(false)}
+                  onClick={handleCloseCreateModal}
                   disabled={publishing}
                   className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
                 >

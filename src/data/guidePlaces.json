@@ -1,0 +1,74 @@
+[
+  {
+    "id": "place-tqb-cafe",
+    "name": "Tạ Quang Bửu Cafe",
+    "category": "☕ Quiet Cafes",
+    "address": "17 Ta Quang Buu St, Bach Khoa, Hai Ba Trung Dist",
+    "price": "25,000đ - 45,000đ",
+    "highlight": "Quiet atmosphere, plenty of power sockets, fast Wi-Fi, perfect for study sessions & project deadlines.",
+    "distance": "200m from Parabol Gate",
+    "tags": ["Quiet Study", "Power Outlets", "Fast Wi-Fi"],
+    "rating": 4.8,
+    "icon": "☕"
+  },
+  {
+    "id": "place-com-ga-ltn",
+    "name": "Cơm gà xối mỡ Lê Thanh Nghị",
+    "category": "🍜 Cheap Eats",
+    "address": "Alley 121 Le Thanh Nghi St, Hai Ba Trung Dist",
+    "price": "35,000đ",
+    "highlight": "Crispy fried chicken rice with hearty student portions, flavorful soup, and budget-friendly prices.",
+    "distance": "150m from HUST Dormitory",
+    "tags": ["Crispy Chicken", "Student Lunch", "Fast Service"],
+    "rating": 4.7,
+    "icon": "🍗"
+  },
+  {
+    "id": "place-tra-chanh-tqb",
+    "name": "Trà chanh Tạ Quang Bửu",
+    "category": "☕ Quiet Cafes",
+    "address": "Ta Quang Buu St (Along HUST Dormitory sidewalk)",
+    "price": "15,000đ - 30,000đ",
+    "highlight": "Popular open-air sidewalk hangout for iced lemon tea, roasted sunflower seeds, and evening chats.",
+    "distance": "Opposite HUST Back Gate",
+    "tags": ["Street Tea", "Social Vibe", "Sidewalk Chill"],
+    "rating": 4.6,
+    "icon": "🍋"
+  },
+  {
+    "id": "place-photo-tdn",
+    "name": "Quán Photocopy Trần Đại Nghĩa",
+    "category": "🖨️ Printing & Essentials",
+    "address": "42 Tran Dai Nghia St, Hai Ba Trung Dist",
+    "price": "300đ - 500đ / page",
+    "highlight": "High-speed document printing, textbook copying, thesis spiral binding at true student rates.",
+    "distance": "100m from Tran Dai Nghia Gate",
+    "tags": ["Fast Printing", "Theses & Slides", "Student Rates"],
+    "rating": 4.9,
+    "icon": "🖨️"
+  },
+  {
+    "id": "place-thu-vien-tqb",
+    "name": "Khu tự học Thư viện Tạ Quang Bửu",
+    "category": "🖨️ Printing & Essentials",
+    "address": "4th Floor, Ta Quang Buu Library, HUST Campus",
+    "price": "Free (HUST Student ID)",
+    "highlight": "Air-conditioned quiet study halls, wide individual desks, extensive academic references, and zero noise.",
+    "distance": "Center of HUST Main Campus",
+    "tags": ["Silent Study", "Free for Students", "Air-Conditioned"],
+    "rating": 4.9,
+    "icon": "📚"
+  },
+  {
+    "id": "place-tam-giac-bk",
+    "name": "Bánh mì chảo Tam Giác Bách Khoa",
+    "category": "🍜 Cheap Eats",
+    "address": "Bach Khoa Triangle Food Zone, Ta Quang Buu St",
+    "price": "25,000đ - 40,000đ",
+    "highlight": "Sizzling skillet with pâté, eggs, sausages, and crusty warm bread. An iconic student comfort meal.",
+    "distance": "Next to HUST Stadium",
+    "tags": ["Sizzling Pan", "Comfort Food", "Legendary Spot"],
+    "rating": 4.8,
+    "icon": "🍳"
+  }
+]
