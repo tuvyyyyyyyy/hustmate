@@ -7,7 +7,7 @@ export default function MatchingCard() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // 1. Tự động lấy danh sách sinh viên từ bảng users trên Supabase
+  // 1. Fetch student list from 'users' table on Supabase
   useEffect(() => {
     async function fetchStudents() {
       setLoading(true);
@@ -16,10 +16,10 @@ export default function MatchingCard() {
         .select('*');
 
       if (error) {
-        console.error('Lỗi lấy dữ liệu từ Supabase:', error.message);
+        console.error('Error fetching data from Supabase:', error.message);
         toast.error('Cannot load student list!');
       } else if (data) {
-        console.log('Dữ liệu Supabase tải về thành công:', data);
+        console.log('Supabase data loaded successfully:', data);
         setStudents(data);
       }
       setLoading(false);
@@ -28,45 +28,45 @@ export default function MatchingCard() {
     fetchStudents();
   }, []);
 
-  // 2. Xử lý khi bấm Kết nối hoặc Bỏ qua và lưu vào Supabase
+  // 2. Handle Connect or Pass and save record to Supabase
   const handleAction = async (type) => {
     const targetStudent = students[currentIndex];
     if (!targetStudent) return;
 
-    // Bắn thông báo Toast ngay khi người dùng bấm nút
+    // Trigger toast notification immediately upon action
     if (type === 'connect') {
       toast.success(`Friend request sent to ${targetStudent.full_name}!`);
     } else {
       toast('Profile skipped.', { icon: '👋' });
     }
 
-    // Chuyển ngay sang thẻ tiếp theo để giao diện mượt mà
+    // Immediately advance to next card for smooth UI transition
     setCurrentIndex((prev) => prev + 1);
 
-    // Gửi bản ghi lên Supabase
+    // Save record to Supabase
     try {
       const { error } = await supabase
         .from('matches')
         .insert([
           {
-            user_id_1: 'current_user', // Tạm thời dùng ID giả lập
+            user_id_1: 'current_user',
             user_id_2: targetStudent.id,
             status: type === 'connect' ? 'accepted' : 'passed'
           }
         ]);
 
       if (error) {
-        console.error('Lỗi khi lưu kết nối:', error.message);
-        toast.error('Chưa thể lưu vào hệ thống!');
+        console.error('Error saving connection:', error.message);
+        toast.error('Could not save connection to system!');
       } else {
-        console.log(`Đã lưu thành công hành động ${type} cho:`, targetStudent.full_name);
+        console.log(`Successfully saved action ${type} for:`, targetStudent.full_name);
       }
     } catch (err) {
-      console.error('Lỗi ngoại lệ:', err);
+      console.error('Exception error:', err);
     }
   };
 
-  // Trạng thái khi đang tải dữ liệu (Loading Spinner cho bước 5.1)
+  // Loading state
   if (loading) {
     return (
       <div className="w-full max-w-sm min-h-[460px] bg-white rounded-3xl border border-gray-200/80 shadow-sm flex flex-col items-center justify-center space-y-3 p-8">
@@ -76,7 +76,7 @@ export default function MatchingCard() {
     );
   }
 
-  // Khi đã quẹt hết danh sách sinh viên
+  // When all student profiles have been reviewed
   if (!students || currentIndex >= students.length) {
     return (
       <div className="w-full max-w-sm min-h-[460px] flex items-center justify-center">
@@ -100,13 +100,13 @@ export default function MatchingCard() {
   const currentStudent = students[currentIndex];
   const avatarUrl = currentStudent?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${currentStudent?.full_name || 'HUST'}`;
 
-  // Giao diện hiển thị thẻ kết nối
+  // Render peer profile card
   return (
     <div className="w-full max-w-sm flex flex-col items-center">
-      {/* Khung Card chính */}
+      {/* Main Card Container */}
       <div className="w-full bg-white rounded-3xl shadow-lg border border-slate-100 overflow-hidden flex flex-col hover:shadow-xl transition-shadow duration-200">
         
-        {/* Ảnh đại diện */}
+        {/* Profile Avatar */}
         <div className="relative w-full h-80 bg-slate-100">
           <img
             src={avatarUrl}
@@ -124,7 +124,7 @@ export default function MatchingCard() {
           </div>
         </div>
 
-        {/* Thông tin sinh viên */}
+        {/* Student Information */}
         <div className="p-6 flex flex-col gap-3">
           <div>
             <h1 className="text-2xl font-bold text-slate-900">{currentStudent.full_name}</h1>
@@ -135,19 +135,19 @@ export default function MatchingCard() {
             {currentStudent.bio || 'Bio not updated.'}
           </p>
 
-          {/* Hai nút hành động: Bỏ qua và Kết nối */}
+          {/* Action Buttons: Pass and Connect */}
           <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-100">
             <button
               onClick={() => handleAction('pass')}
               className="w-full py-3 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 hover:border-slate-300 transition duration-150 active:scale-95 cursor-pointer"
             >
-              Bỏ qua
+              Pass
             </button>
             <button
               onClick={() => handleAction('connect')}
               className="w-full py-3 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 shadow-md shadow-red-200 transition duration-150 active:scale-95 cursor-pointer"
             >
-              Kết nối
+              Connect
             </button>
           </div>
         </div>

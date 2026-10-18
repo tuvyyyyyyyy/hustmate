@@ -52,11 +52,11 @@ export default function AIChatBuddy() {
       } else {
         const errorMsg = data.error?.message || 'Sorry, I could not process your question. Please try again!';
         setMessages(prev => [...prev, { sender: 'bot', text: errorMsg }]);
-        toast.error('AI Buddy phản hồi không thành công!');
+        toast.error('AI Buddy failed to respond. Please try again!');
       }
     } catch (err) {
       console.error(err);
-      toast.error('Lỗi kết nối tới AI! Vui lòng kiểm tra mạng.');
+      toast.error('Failed to connect to AI! Please check your network.');
       setMessages(prev => [
         ...prev,
         { sender: 'bot', text: 'Error connecting to AI service. Please check your network and API key.' }
@@ -72,12 +72,12 @@ export default function AIChatBuddy() {
     }
   };
 
-  // Xử lý xác nhận Báo cáo hoặc Chặn
+  // Handle Confirm Report or Block
   const handleConfirmAction = () => {
     if (showConfirmModal === 'report') {
-      toast.success('Đã gửi báo cáo vi phạm tới đội ngũ hỗ trợ HUSTMATE.');
+      toast.success('Report submitted to HUSTMATE support team.');
     } else if (showConfirmModal === 'block') {
-      toast.success('Đã chặn thành công và lưu vào danh sách hạn chế.');
+      toast.success('User blocked and added to restricted list.');
       setIsOpen(false);
     }
     setShowConfirmModal(null);
@@ -88,7 +88,7 @@ export default function AIChatBuddy() {
       {isOpen && (
         <div className="relative w-80 sm:w-96 h-[460px] bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col mb-3 overflow-hidden">
           
-          {/* Header kèm cụm nút Report và Block */}
+          {/* Header with Report and Block actions */}
           <div className="bg-red-700 text-white p-3 font-semibold flex justify-between items-center shadow-sm">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 bg-green-400 rounded-full animate-pulse"></span>
@@ -96,7 +96,7 @@ export default function AIChatBuddy() {
             </div>
 
             <div className="flex items-center gap-1.5">
-              {/* Nút Báo cáo */}
+              {/* Report Button */}
               <button
                 onClick={() => setShowConfirmModal('report')}
                 title="Report conversation"
@@ -105,7 +105,7 @@ export default function AIChatBuddy() {
                 Report
               </button>
 
-              {/* Nút Chặn */}
+              {/* Block Button */}
               <button
                 onClick={() => setShowConfirmModal('block')}
                 title="Block conversation"
@@ -114,7 +114,7 @@ export default function AIChatBuddy() {
                 Block
               </button>
 
-              {/* Nút đóng chatbox */}
+              {/* Close chatbox button */}
               <button 
                 onClick={() => setIsOpen(false)}
                 className="text-white hover:text-gray-200 text-base font-bold ml-1 px-1"
@@ -124,7 +124,7 @@ export default function AIChatBuddy() {
             </div>
           </div>
 
-          {/* Vùng hiển thị tin nhắn */}
+          {/* Messages Stream */}
           <div className="flex-1 p-3 overflow-y-auto space-y-3 bg-gray-50 flex flex-col">
             {messages.map((msg, idx) => (
               <div
@@ -140,13 +140,13 @@ export default function AIChatBuddy() {
             ))}
             {isLoading && (
               <div className="bg-white text-gray-500 border border-gray-200 self-start rounded-xl rounded-bl-none p-2.5 text-xs italic shadow-sm flex items-center gap-2">
-                <span className="w-2 h-2 bg-red-600 rounded-full animate-ping"></span>
+                <span className="w-2.5 h-2.5 bg-red-600 rounded-full animate-ping"></span>
                 AI Buddy is typing...
               </div>
             )}
           </div>
 
-          {/* Ô nhập câu hỏi */}
+          {/* Question Input */}
           <div className="p-2.5 border-t border-gray-200 bg-white flex gap-2 items-center">
             <input 
               type="text" 
@@ -168,7 +168,7 @@ export default function AIChatBuddy() {
             </button>
           </div>
 
-          {/* Modal xác nhận Báo cáo / Chặn */}
+          {/* Confirm Report / Block Modal */}
           {showConfirmModal && (
             <div className="absolute inset-0 bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4 z-50">
               <div className="bg-white rounded-xl p-4 shadow-xl border border-gray-100 max-w-[260px] w-full text-center space-y-3">
@@ -201,7 +201,7 @@ export default function AIChatBuddy() {
         </div>
       )}
 
-      {/* Nút bấm tròn mở chat */}
+      {/* Floating Chat Trigger Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="w-14 h-14 bg-red-700 text-white rounded-full shadow-lg flex items-center justify-center text-2xl hover:bg-red-800 hover:scale-105 active:scale-95 transition-all cursor-pointer"

@@ -506,7 +506,7 @@ export default function LocalGuide({ onNavigateToHangouts }) {
                   required
                   value={suggestName}
                   onChange={(e) => setSuggestName(e.target.value)}
-                  placeholder="e.g., Aha Cafe Lê Thanh Nghị, Cơm tấm Bách Khoa..."
+                  placeholder="e.g., Aha Cafe Le Thanh Nghi, Bach Khoa Broken Rice..."
                   className="w-full px-3.5 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl text-gray-800 focus:outline-none focus:border-red-500 focus:bg-white transition"
                 />
                 <span className="text-[10px] text-gray-400 mt-0.5 block">
@@ -572,7 +572,7 @@ export default function LocalGuide({ onNavigateToHangouts }) {
                   type="text"
                   value={suggestPrice}
                   onChange={(e) => setSuggestPrice(e.target.value)}
-                  placeholder="e.g., 25,000đ - 45,000đ or Budget-friendly"
+                  placeholder="e.g., 25,000 VND - 45,000 VND or Budget-friendly"
                   className="w-full px-3.5 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl text-gray-800 focus:outline-none focus:border-red-500 focus:bg-white transition"
                 />
               </div>

@@ -4,13 +4,14 @@ import Register from './register';
 import MatchingCard from './matching-card';
 import AIChatBuddy from './ai-chat-buddy';
 import EditProfile from './edit-profile';
+import YourProfile from './your-profile';
 import HangoutsFeed from './hangouts-feed';
 import LocalGuide from './local-guide';
 import { supabase } from '../supabase-client';
 
 function App() {
   const [user, setUser] = useState(null);
-  const [currentView, setCurrentView] = useState('matching'); // 'matching' | 'hangouts' | 'profile'
+  const [currentView, setCurrentView] = useState('matching'); // 'matching' | 'hangouts' | 'profile' | 'edit-profile'
   const [profileAvatar, setProfileAvatar] = useState('');
   const [profileName, setProfileName] = useState('');
   const [hangoutPrefill, setHangoutPrefill] = useState(null);
@@ -34,7 +35,7 @@ function App() {
   };
 
   useEffect(() => {
-    // Tự động kiểm tra phiên đăng nhập sẵn có
+    // Automatically check for active auth session
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
       if (user) {
@@ -139,13 +140,13 @@ function App() {
             type="button"
             onClick={() => setCurrentView('profile')}
             className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              currentView === 'profile'
+              (currentView === 'profile' || currentView === 'edit-profile')
                 ? 'bg-white text-red-700 shadow-sm'
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            <span>✏️</span>
-            <span>Edit Profile</span>
+            <span>👤</span>
+            <span>Your Profile</span>
           </button>
         </nav>
 
@@ -155,7 +156,7 @@ function App() {
             type="button"
             onClick={() => setCurrentView('profile')}
             className="flex items-center gap-2 hover:opacity-80 transition cursor-pointer"
-            title="Edit your profile"
+            title="Your Profile"
           >
             <img
               src={defaultAvatar}
@@ -178,15 +179,15 @@ function App() {
 
       {/* Main Content Area */}
       <main className="max-w-6xl mx-auto">
-        {/* Tab 1: Find Peers - Bố cục 2 cột (Matching Card + HUST Local Guide & Tips) */}
+        {/* Tab 1: Find Peers - 2-Column Layout (Matching Card + HUST Local Guide & Tips) */}
         {currentView === 'matching' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Cột trái: Thẻ Matching Card */}
+            {/* Left Column: Matching Card */}
             <section className="lg:col-span-5 flex flex-col items-center">
               <MatchingCard />
             </section>
 
-            {/* Cột phải: HUST Local Guide & Tips Sidebar */}
+            {/* Right Column: HUST Local Guide & Tips Sidebar */}
             <aside className="lg:col-span-7">
               <LocalGuide onNavigateToHangouts={handleNavigateToHangouts} />
             </aside>
@@ -205,11 +206,20 @@ function App() {
           />
         )}
 
-        {/* Tab 3: Edit Profile */}
+        {/* Tab 3: Your Profile */}
         {currentView === 'profile' && (
+          <YourProfile
+            user={user}
+            onEditProfile={() => setCurrentView('edit-profile')}
+            onNavigateToFindPeers={() => setCurrentView('matching')}
+          />
+        )}
+
+        {/* Sub-page: Edit Profile (accessed via "✏️ Edit Profile" from YourProfile) */}
+        {currentView === 'edit-profile' && (
           <EditProfile
             user={user}
-            onCancel={() => setCurrentView('matching')}
+            onCancel={() => setCurrentView('profile')}
             onSaved={(updatedData) => {
               if (updatedData?.avatar_url) {
                 setProfileAvatar(updatedData.avatar_url);
@@ -217,12 +227,13 @@ function App() {
               if (updatedData?.full_name) {
                 setProfileName(updatedData.full_name);
               }
+              setCurrentView('profile');
             }}
           />
         )}
       </main>
 
-      {/* Widget chatbox AI ở góc màn hình */}
+      {/* Floating AI Chat Buddy Widget */}
       <div className="fixed bottom-4 right-4 z-40">
         <AIChatBuddy />
       </div>

@@ -344,7 +344,7 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
                 type="button"
                 onClick={onCancel}
                 className="w-9 h-9 bg-white/20 hover:bg-white/30 rounded-full flex items-center justify-center text-white transition cursor-pointer"
-                title="Back to Discover"
+                title="Back to Profile"
               >
                 ←
               </button>

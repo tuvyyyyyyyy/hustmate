@@ -147,7 +147,7 @@ export default function ChatScreen() {
           <div className="flex-1 px-3.5 py-2 bg-neutral-100 rounded-full outline outline-1 outline-black/5 flex items-center justify-between">
             <input 
               type="text" 
-              placeholder="Type a message in English or Vietnamese..." 
+              placeholder="Type a message..." 
               className="bg-transparent border-none outline-none text-xs text-neutral-800 placeholder-neutral-400 w-full"
             />
           </div>
