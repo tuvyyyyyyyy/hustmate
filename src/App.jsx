@@ -4,22 +4,27 @@ import Register from './register';
 import MatchingCard from './matching-card';
 import AIChatBuddy from './ai-chat-buddy';
 import EditProfile from './edit-profile';
+import HangoutsFeed from './hangouts-feed';
 import { supabase } from '../supabase-client';
 
 function App() {
   const [user, setUser] = useState(null);
-  const [currentView, setCurrentView] = useState('matching'); // 'matching' | 'profile'
+  const [currentView, setCurrentView] = useState('matching'); // 'matching' | 'hangouts' | 'profile'
   const [profileAvatar, setProfileAvatar] = useState('');
+  const [profileName, setProfileName] = useState('');
 
   const loadUserProfilePreview = async (userId) => {
     try {
       const { data } = await supabase
         .from('users')
-        .select('avatar_url')
+        .select('full_name, avatar_url')
         .eq('id', userId)
         .maybeSingle();
       if (data?.avatar_url) {
         setProfileAvatar(data.avatar_url);
+      }
+      if (data?.full_name) {
+        setProfileName(data.full_name);
       }
     } catch {
       // Non-blocking
@@ -67,7 +72,7 @@ function App() {
       <Toaster position="top-center" />
 
       {/* Navigation Bar */}
-      <header className="bg-white rounded-2xl shadow-sm border border-gray-200/80 max-w-4xl mx-auto mb-6 px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <header className="bg-white rounded-2xl shadow-sm border border-gray-200/80 max-w-5xl mx-auto mb-6 px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
         {/* Logo & Platform Name */}
         <div 
           onClick={() => setCurrentView('matching')}
@@ -94,7 +99,20 @@ function App() {
             }`}
           >
             <span>🎯</span>
-            <span>Discover</span>
+            <span>Find Peers</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCurrentView('hangouts')}
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              currentView === 'hangouts'
+                ? 'bg-white text-red-700 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            <span>☕</span>
+            <span>Hangouts</span>
           </button>
 
           <button
@@ -125,7 +143,7 @@ function App() {
               className="w-7 h-7 rounded-full border border-gray-200 object-cover bg-white"
             />
             <span className="text-xs text-gray-700 font-medium max-w-[120px] truncate hidden md:inline">
-              {user.user_metadata?.full_name || user.email}
+              {profileName || user.user_metadata?.full_name || user.email}
             </span>
           </button>
 
@@ -139,16 +157,25 @@ function App() {
       </header>
 
       {/* Main Content Area */}
-      <main className="max-w-4xl mx-auto">
-        {currentView === 'matching' ? (
-          <MatchingCard />
-        ) : (
+      <main className="max-w-5xl mx-auto">
+        {currentView === 'matching' && <MatchingCard />}
+        {currentView === 'hangouts' && (
+          <HangoutsFeed
+            user={user}
+            profileName={profileName}
+            profileAvatar={profileAvatar}
+          />
+        )}
+        {currentView === 'profile' && (
           <EditProfile
             user={user}
             onCancel={() => setCurrentView('matching')}
             onSaved={(updatedData) => {
               if (updatedData?.avatar_url) {
                 setProfileAvatar(updatedData.avatar_url);
+              }
+              if (updatedData?.full_name) {
+                setProfileName(updatedData.full_name);
               }
             }}
           />
