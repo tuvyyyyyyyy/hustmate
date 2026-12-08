@@ -1,20 +1,20 @@
 import { supabase } from '../supabase-client';
+export { parseTags } from './tags';
 
-/**
- * Fetch profiles from 'profiles' table with automatic fallback to 'users' table
- * if 'profiles' table does not exist in the Supabase schema cache.
- */
+// The editable users row wins over a legacy profiles row with the same id.
+const mergeProfiles = (legacy, users) => {
+  const map = new Map((legacy || []).filter((row) => row?.id).map((row) => [row.id, row]));
+  (users || []).filter((row) => row?.id).forEach((row) => map.set(row.id, { ...map.get(row.id), ...row }));
+  return [...map.values()];
+};
+
 export async function getAllProfiles() {
   try {
-    const { data, error } = await supabase.from('profiles').select('*');
-    if (!error) return { data: data || [], error: null };
-
-    // Fallback to 'users' table if 'profiles' table is not found
-    if (error.code === 'PGRST205' || error.message?.includes('not find the table') || error.code === '42P01') {
-      const fallback = await supabase.from('users').select('*');
-      return { data: fallback.data || [], error: fallback.error };
-    }
-    return { data: [], error };
+    const [users, legacy] = await Promise.all([
+      supabase.from('users').select('*'), supabase.from('profiles').select('*')
+    ]);
+    if (users.error && legacy.error) return { data: [], error: users.error };
+    return { data: mergeProfiles(legacy.data, users.data), error: null };
   } catch (err) {
     console.error('Exception in getAllProfiles:', err);
     return { data: [], error: err };
@@ -36,14 +36,12 @@ export async function getProfilesByIds(ids) {
   }
 
   try {
-    const { data, error } = await supabase.from('profiles').select('*').in('id', uniqueIds);
-    if (!error) return { data: data || [], error: null };
-
-    if (error.code === 'PGRST205' || error.message?.includes('not find the table') || error.code === '42P01') {
-      const fallback = await supabase.from('users').select('*').in('id', uniqueIds);
-      return { data: fallback.data || [], error: fallback.error };
-    }
-    return { data: [], error };
+    const [users, legacy] = await Promise.all([
+      supabase.from('users').select('*').in('id', uniqueIds),
+      supabase.from('profiles').select('*').in('id', uniqueIds)
+    ]);
+    if (users.error && legacy.error) return { data: [], error: users.error };
+    return { data: mergeProfiles(legacy.data, users.data), error: null };
   } catch (err) {
     console.error('Exception in getProfilesByIds:', err);
     return { data: [], error: err };
@@ -57,37 +55,17 @@ export async function getProfileById(id) {
   if (!id) return { data: null, error: new Error('User ID is required') };
 
   try {
-    const { data, error } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle();
-    if (!error) return { data, error: null };
-
-    if (error.code === 'PGRST205' || error.message?.includes('not find the table') || error.code === '42P01') {
-      const fallback = await supabase.from('users').select('*').eq('id', id).maybeSingle();
-      return { data: fallback.data, error: fallback.error };
-    }
-    return { data: null, error };
+    const [users, legacy] = await Promise.all([
+      supabase.from('users').select('*').eq('id', id).maybeSingle(),
+      supabase.from('profiles').select('*').eq('id', id).maybeSingle()
+    ]);
+    if (users.error && legacy.error) return { data: null, error: users.error };
+    return { data: users.data ? { ...legacy.data, ...users.data } : legacy.data, error: null };
   } catch (err) {
     console.error('Exception in getProfileById:', err);
     return { data: null, error: err };
   }
 }
-
-/**
- * Helper to parse tag strings/arrays
- */
-export const parseTags = (val) => {
-  if (!val) return [];
-  if (Array.isArray(val)) return val;
-  if (typeof val === 'string') {
-    try {
-      const parsed = JSON.parse(val);
-      if (Array.isArray(parsed)) return parsed;
-    } catch {
-      // Not JSON
-    }
-    return val.split(',').map((s) => s.trim()).filter(Boolean);
-  }
-  return [];
-};
 
 /**
  * Helper to parse availability object/array/string

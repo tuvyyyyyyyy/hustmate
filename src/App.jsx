@@ -7,10 +7,18 @@ import EditProfile from './edit-profile';
 import YourProfile from './your-profile';
 import HangoutsFeed from './hangouts-feed';
 import LocalGuide from './local-guide';
+import OnboardingFlow from './onboarding-flow';
+import MessagesPage from './messages-page';
+import { useLanguage } from './use-language';
+import { getProfileById, parseTags } from './profile-service';
 import { supabase } from '../supabase-client';
 
 function App() {
+  const { language, setLanguage, t } = useLanguage();
   const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [onboardingNeeded, setOnboardingNeeded] = useState(false);
+  const [selectedFriendId, setSelectedFriendId] = useState(null);
   const [currentView, setCurrentView] = useState('matching'); // 'matching' | 'hangouts' | 'profile' | 'edit-profile'
   const [profileAvatar, setProfileAvatar] = useState('');
   const [profileName, setProfileName] = useState('');
@@ -38,6 +46,7 @@ function App() {
     // Automatically check for active auth session
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
+      setAuthReady(true);
       if (user) {
         loadUserProfilePreview(user.id);
       }
@@ -45,6 +54,7 @@ function App() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
+      setAuthReady(true);
       if (session?.user) {
         loadUserProfilePreview(session.user.id);
       }
@@ -52,6 +62,15 @@ function App() {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    getProfileById(user.id).then(({ data, error }) => {
+      if (active && !error) setOnboardingNeeded(!localStorage.getItem(`hustmate_onboarded_${user.id}`) && parseTags(data?.interests).length === 0);
+    });
+    return () => { active = false; };
+  }, [user]);
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -77,6 +96,8 @@ function App() {
     setCurrentView('hangouts');
   };
 
+  if (!authReady) return <div className="min-h-screen flex items-center justify-center">{t('Loading HUSTMATE...')}</div>;
+
   if (!user) {
     return (
       <>
@@ -85,6 +106,11 @@ function App() {
       </>
     );
   }
+
+  if (onboardingNeeded) return <><Toaster position="top-center" /><OnboardingFlow user={user} onDone={() => {
+    localStorage.setItem(`hustmate_onboarded_${user.id}`, '1');
+    setOnboardingNeeded(false);
+  }} /></>;
 
   const defaultAvatar = profileAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.user_metadata?.full_name || user.email || 'HUST')}`;
 
@@ -109,7 +135,7 @@ function App() {
         </div>
 
         {/* Navigation Tabs */}
-        <nav className="flex items-center bg-gray-100 p-1 rounded-xl">
+        <nav className="flex flex-wrap justify-center items-center bg-gray-100 p-1 rounded-xl">
           <button
             type="button"
             onClick={() => setCurrentView('matching')}
@@ -120,7 +146,7 @@ function App() {
             }`}
           >
             <span>🎯</span>
-            <span>Find Peers</span>
+            <span>{t('Find Peers')}</span>
           </button>
 
           <button
@@ -133,7 +159,7 @@ function App() {
             }`}
           >
             <span>☕</span>
-            <span>Hangouts</span>
+            <span>{t('Hangouts')}</span>
           </button>
 
           <button
@@ -146,8 +172,9 @@ function App() {
             }`}
           >
             <span>👤</span>
-            <span>Your Profile</span>
+            <span>{t('Your Profile')}</span>
           </button>
+          {[['guide', '📍', 'Campus Guide'], ['messages', '💬', 'Messages'], ['settings', '⚙️', 'Settings']].map(([view, icon, label]) => <button key={view} type="button" onClick={() => setCurrentView(view)} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold ${currentView === view ? 'bg-white text-red-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}><span>{icon}</span><span>{t(label)}</span></button>)}
         </nav>
 
         {/* User Info & Actions */}
@@ -172,27 +199,25 @@ function App() {
             onClick={handleLogout}
             className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg font-medium transition cursor-pointer"
           >
-            Sign Out
+            {t('Sign Out')}
           </button>
         </div>
       </header>
 
       {/* Main Content Area */}
       <main className="max-w-6xl mx-auto">
-        {/* Tab 1: Find Peers - 2-Column Layout (Matching Card + HUST Local Guide & Tips) */}
+        {/* Peer discovery */}
         {currentView === 'matching' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Column: Matching Card */}
-            <section className="lg:col-span-5 flex flex-col items-center">
+          <div className="flex flex-col items-center gap-4">
+            <h2 className="text-2xl font-bold text-gray-900">{t('Find Peers')}</h2>
+            <section className="w-full flex flex-col items-center">
               <MatchingCard user={user} />
             </section>
-
-            {/* Right Column: HUST Local Guide & Tips Sidebar */}
-            <aside className="lg:col-span-7">
-              <LocalGuide onNavigateToHangouts={handleNavigateToHangouts} />
-            </aside>
           </div>
         )}
+        {currentView === 'guide' && <LocalGuide onNavigateToHangouts={handleNavigateToHangouts} />}
+        {currentView === 'messages' && <MessagesPage user={user} selectedFriendId={selectedFriendId} />}
+        {currentView === 'settings' && <section className="max-w-xl mx-auto bg-white rounded-2xl border p-6 space-y-4"><h2 className="text-xl font-bold">{t('Settings')}</h2><label className="block text-sm font-semibold">{t('Language')}</label><p className="text-sm text-gray-600">{t('Choose the language used in the app.')}</p><select value={language} onChange={(e) => setLanguage(e.target.value)} className="border rounded-xl p-2"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></section>}
 
         {/* Tab 2: Hangouts Feed */}
         {currentView === 'hangouts' && (
@@ -212,6 +237,7 @@ function App() {
             user={user}
             onEditProfile={() => setCurrentView('edit-profile')}
             onNavigateToFindPeers={() => setCurrentView('matching')}
+            onOpenMessages={(friendId) => { setSelectedFriendId(friendId); setCurrentView('messages'); }}
           />
         )}
 

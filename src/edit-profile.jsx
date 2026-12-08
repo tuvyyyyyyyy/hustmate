@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../supabase-client';
+import { useLanguage } from './use-language';
 
 const HUST_FACULTIES = [
   'School of Information and Communication Technology (SoICT)',
@@ -79,6 +80,7 @@ const parseAvailability = (val) => {
 };
 
 export default function EditProfile({ user: propUser, onCancel, onSaved }) {
+  const { t } = useLanguage();
   const [currentUser, setCurrentUser] = useState(propUser || null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -90,6 +92,8 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
   const [faculty, setFaculty] = useState('');
   const [availability, setAvailability] = useState([]);
   const [interests, setInterests] = useState([]);
+  const [connectionGoals, setConnectionGoals] = useState('');
+  const [languages, setLanguages] = useState('');
 
   // Tag inputs
   const [availabilityInput, setAvailabilityInput] = useState('');
@@ -138,6 +142,8 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
         const loadedFaculty = data?.faculty || '';
         const loadedAvailability = parseAvailability(data?.availability);
         const loadedInterests = parseTags(data?.interests);
+        const loadedGoals = parseTags(data?.connection_goals).join(', ');
+        const loadedLanguages = parseTags(data?.languages).join(', ');
 
         if (isMounted) {
           setFullName(loadedName);
@@ -146,6 +152,8 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
           setFaculty(loadedFaculty);
           setAvailability(loadedAvailability);
           setInterests(loadedInterests);
+          setConnectionGoals(loadedGoals);
+          setLanguages(loadedLanguages);
 
           setInitialData({
             full_name: loadedName,
@@ -153,7 +161,9 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
             bio: loadedBio,
             faculty: loadedFaculty,
             availability: loadedAvailability,
-            interests: loadedInterests
+            interests: loadedInterests,
+            connection_goals: loadedGoals,
+            languages: loadedLanguages
           });
         }
       } catch (err) {
@@ -248,6 +258,8 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
       faculty: faculty.trim(),
       availability: availability,
       interests: interests,
+      connection_goals: connectionGoals.split(',').map((item) => item.trim()).filter(Boolean),
+      languages: languages.split(',').map((item) => item.trim()).filter(Boolean),
       updated_at: new Date().toISOString()
     };
 
@@ -293,7 +305,9 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
           bio: bio.trim(),
           faculty: faculty.trim(),
           availability: [...availability],
-          interests: [...interests]
+          interests: [...interests],
+          connection_goals: connectionGoals,
+          languages
         });
 
         if (onSaved) {
@@ -317,6 +331,8 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
       setFaculty(initialData.faculty);
       setAvailability(initialData.availability);
       setInterests(initialData.interests);
+      setConnectionGoals(initialData.connection_goals);
+      setLanguages(initialData.languages);
     }
     toast('Changes reverted', { icon: '↩️' });
     if (onCancel) {
@@ -350,7 +366,7 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
               </button>
             )}
             <div>
-              <h2 className="text-2xl font-bold tracking-tight">Edit Profile</h2>
+              <h2 className="text-2xl font-bold tracking-tight">{t('Edit Profile')}</h2>
               <p className="text-xs text-red-100 mt-0.5">
                 Update your information to connect with HUST peers
               </p>
@@ -457,7 +473,7 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide">
-              Bio
+              {t('Bio')}
             </label>
             <span className={`text-[11px] font-medium ${bio.length > 300 ? 'text-red-500' : 'text-gray-400'}`}>
               {bio.length}/300 characters
@@ -476,7 +492,7 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
         {/* Section 4: Availability */}
         <div className="space-y-2">
           <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide">
-            Availability
+            {t('Availability')}
           </label>
           
           {/* Selected Availability Badges */}
@@ -553,7 +569,7 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
         {/* Section 5: Interests & Skills */}
         <div className="space-y-2">
           <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide">
-            Interests & Skills
+            {t('Interests & Skills')}
           </label>
 
           {/* Selected Interests Badges */}
@@ -627,6 +643,17 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
           </div>
         </div>
 
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">
+            {t('Connection goals')}
+            <input value={connectionGoals} onChange={(e) => setConnectionGoals(e.target.value)} placeholder="Study buddy, Language exchange" className="block w-full mt-2 px-3.5 py-2.5 border rounded-xl text-sm font-normal normal-case" />
+          </label>
+          <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">
+            {t('Languages')}
+            <input value={languages} onChange={(e) => setLanguages(e.target.value)} placeholder="Vietnamese, English" className="block w-full mt-2 px-3.5 py-2.5 border rounded-xl text-sm font-normal normal-case" />
+          </label>
+        </div>
+
         {/* Action Buttons: Cancel & Save Changes */}
         <div className="pt-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-end gap-3">
           <button
@@ -635,7 +662,7 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
             disabled={saving}
             className="w-full sm:w-auto px-6 py-2.5 border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-xl transition active:scale-95 disabled:opacity-50 cursor-pointer"
           >
-            Cancel
+            {t('Cancel')}
           </button>
 
           <button
@@ -651,7 +678,7 @@ export default function EditProfile({ user: propUser, onCancel, onSaved }) {
             ) : (
               <>
                 <span>💾</span>
-                <span>Save Changes</span>
+                <span>{t('Save Changes')}</span>
               </>
             )}
           </button>

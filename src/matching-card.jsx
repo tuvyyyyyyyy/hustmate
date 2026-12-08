@@ -1,15 +1,19 @@
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../supabase-client';
-import { getAllProfiles, parseTags, formatRole } from './profile-service';
+import { getAllProfiles, getProfileById, parseTags, formatRole } from './profile-service';
+import { matchDetails } from './match-utils';
+import { useLanguage } from './use-language';
 
 export default function MatchingCard({ user: propUser }) {
+  const { t } = useLanguage();
   const [students, setStudents] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [myProfile, setMyProfile] = useState(null);
 
   // Fetch candidates from 'profiles' excluding current user and already interacted peers
   useEffect(() => {
@@ -50,7 +54,9 @@ export default function MatchingCard({ user: propUser }) {
         }
 
         // Step B: Query profiles (from 'profiles' with fallback to 'users')
-        const { data: allProfiles, error: pErr } = await getAllProfiles();
+        const [{ data: allProfiles, error: pErr }, { data: ownProfile }] = await Promise.all([
+          getAllProfiles(), getProfileById(authUser.id)
+        ]);
 
         if (!isMounted) return;
 
@@ -62,7 +68,10 @@ export default function MatchingCard({ user: propUser }) {
         }
 
         // Step C: Filter out excluded profiles
-        const candidates = (allProfiles || []).filter((p) => p && p.id && !excludedIds.has(p.id));
+        const candidates = (allProfiles || [])
+          .filter((p) => p && p.id && !excludedIds.has(p.id))
+          .sort((a, b) => matchDetails(ownProfile, b).score - matchDetails(ownProfile, a).score);
+        setMyProfile(ownProfile);
         setStudents(candidates);
         setCurrentIndex(0);
         setErrorMsg('');
@@ -145,7 +154,7 @@ export default function MatchingCard({ user: propUser }) {
     return (
       <div className="w-full max-w-sm min-h-[460px] bg-white rounded-3xl border border-gray-200/80 shadow-sm flex flex-col items-center justify-center space-y-3 p-8">
         <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin" />
-        <p className="text-slate-500 font-medium text-sm">Loading peer profiles...</p>
+        <p className="text-slate-500 font-medium text-sm">{t('Loading peer profiles...')}</p>
       </div>
     );
   }
@@ -157,13 +166,13 @@ export default function MatchingCard({ user: propUser }) {
         <div className="w-14 h-14 bg-red-50 text-red-600 rounded-full flex items-center justify-center text-2xl font-bold">
           ⚠️
         </div>
-        <h3 className="text-base font-bold text-gray-900">Failed to load profiles</h3>
+        <h3 className="text-base font-bold text-gray-900">{t('Failed to load profiles')}</h3>
         <p className="text-xs text-gray-500">{errorMsg}</p>
         <button
           onClick={handleRefresh}
           className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow-sm transition cursor-pointer"
         >
-          Try Again
+          {t('Try Again')}
         </button>
       </div>
     );
@@ -177,16 +186,16 @@ export default function MatchingCard({ user: propUser }) {
           <div className="w-16 h-16 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
             ✓
           </div>
-          <h2 className="text-xl font-bold text-slate-800 mb-2">All profiles viewed!</h2>
+          <h2 className="text-xl font-bold text-slate-800 mb-2">{t('All profiles viewed!')}</h2>
           <p className="text-xs text-slate-500 mb-6 leading-relaxed">
-            You have connected or viewed all available student peers for now. Check back later or view your pending invitations in Your Profile!
+            {t('You have connected or viewed all available student peers for now. Check back later or view your pending invitations in Your Profile!')}
           </p>
           <button
             onClick={handleRefresh}
             className="w-full py-3 px-4 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition duration-200 cursor-pointer shadow-md shadow-red-200 flex items-center justify-center gap-2"
           >
             <span>🔄</span>
-            <span>Refresh Peer List</span>
+            <span>{t('Refresh Peer List')}</span>
           </button>
         </div>
       </div>
@@ -201,6 +210,7 @@ export default function MatchingCard({ user: propUser }) {
     )}`;
   const roleLabel = formatRole(currentStudent?.role);
   const interestsList = parseTags(currentStudent?.interests);
+  const reasons = matchDetails(myProfile, currentStudent);
 
   // Render peer profile card
   return (
@@ -273,6 +283,17 @@ export default function MatchingCard({ user: propUser }) {
             </div>
           )}
 
+          <div className="rounded-xl border border-red-100 bg-red-50 p-3 text-xs text-slate-700">
+            <p className="font-bold text-red-700 mb-1">{t('Why you match')}</p>
+            {reasons.score > 0 ? (
+              <div className="space-y-1">
+                {reasons.interests.length > 0 && <p>{t('Shared interests')}: {reasons.interests.join(', ')}</p>}
+                {reasons.goals.length > 0 && <p>{t('Connection goals')}: {reasons.goals.join(', ')}</p>}
+                {reasons.languages.length > 0 && <p>{t('Languages')}: {reasons.languages.join(', ')}</p>}
+              </div>
+            ) : <p>{t('No shared preferences yet. Add interests, goals and languages to your profile for better matches.')}</p>}
+          </div>
+
           {/* Action Buttons: Pass and Connect */}
           <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-100">
             <button
@@ -281,7 +302,7 @@ export default function MatchingCard({ user: propUser }) {
               onClick={() => handleAction('pass')}
               className="w-full py-3 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 hover:border-slate-300 transition duration-150 active:scale-95 cursor-pointer text-xs sm:text-sm disabled:opacity-50"
             >
-              Pass
+              {t('Pass')}
             </button>
             <button
               type="button"
@@ -294,7 +315,7 @@ export default function MatchingCard({ user: propUser }) {
               ) : (
                 <>
                   <span>🤝</span>
-                  <span>Connect</span>
+                  <span>{t('Connect')}</span>
                 </>
               )}
             </button>

@@ -1,6 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../supabase-client';
+import { getProfileById } from './profile-service';
+import { hangoutMatchScore } from './match-utils';
+import { formatHangoutDate } from './date-utils';
+import { useLanguage } from './use-language';
 
 const CATEGORIES = [
   'All',
@@ -47,7 +51,11 @@ const getCategoryStyle = (category = '') => {
 };
 
 export default function HangoutsFeed({ user, profileName, profileAvatar, initialPrefill, onClearPrefill }) {
+  const { t, language } = useLanguage();
   const [hangouts, setHangouts] = useState([]);
+  const [myProfile, setMyProfile] = useState(null);
+  const [participants, setParticipants] = useState([]);
+  const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,12 +70,43 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
   const [category, setCategory] = useState(initialPrefill?.category || '☕ Coffee & Chat');
   const [location, setLocation] = useState(initialPrefill?.location || '');
   const [time, setTime] = useState('');
+  const [minTime] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
   const [description, setDescription] = useState(initialPrefill?.description || '');
   const [publishing, setPublishing] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const [editingHangoutId, setEditingHangoutId] = useState(null);
 
   const handleCloseCreateModal = () => {
     setIsCreateOpen(false);
+    setEditingHangoutId(null);
+    setTitle('');
+    setCategory('☕ Coffee & Chat');
+    setLocation('');
+    setTime('');
+    setDescription('');
     if (onClearPrefill) onClearPrefill();
+  };
+
+  const handleEditHangout = (item) => {
+    setEditingHangoutId(item.id);
+    setTitle(item.title || '');
+    setCategory(item.category || '☕ Coffee & Chat');
+    setLocation(item.location || '');
+    setDescription(item.description || '');
+    const date = new Date(item.time);
+    setTime(Number.isNaN(date.getTime()) ? '' : new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+    setIsCreateOpen(true);
+  };
+
+  const handleDeleteHangout = async (item) => {
+    if (!window.confirm(`Delete "${item.title}" and its join requests?`)) return;
+    const { error: participantError } = await supabase.from('hangout_participants').delete().eq('hangout_id', item.id).eq('host_id', user.id);
+    if (participantError) return toast.error(participantError.message);
+    const { error } = await supabase.from('hangouts').delete().eq('id', item.id).eq('user_id', user.id);
+    if (error) return toast.error(error.message);
+    toast.success('Hangout deleted.');
+    await fetchHangouts();
+    await loadCommunityState();
   };
 
   // Join message
@@ -84,6 +123,28 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
     profileAvatar ||
     user?.user_metadata?.avatar_url ||
     `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(currentUserName)}`;
+
+  const loadCommunityState = useCallback(async () => {
+    const [{ data: joined, error: joinError }, { data: notices, error: noticeError }] = await Promise.all([
+      supabase.from('hangout_participants').select('*').or(`user_id.eq.${user.id},host_id.eq.${user.id}`),
+      supabase.from('notifications').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(20)
+    ]);
+    if (!joinError) {
+      setParticipants(joined || []);
+      setJoinedHangoutIds(new Set((joined || []).filter((row) => row.user_id === user.id).map((row) => row.hangout_id)));
+    }
+    if (!noticeError) setNotifications(notices || []);
+  }, [user.id]);
+
+  useEffect(() => {
+    getProfileById(user.id).then(({ data }) => setMyProfile(data));
+    Promise.resolve().then(loadCommunityState);
+    const channel = supabase.channel(`hangout-updates-${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, loadCommunityState)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'hangout_participants', filter: `host_id=eq.${user.id}` }, loadCommunityState)
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user.id, loadCommunityState]);
 
   // Fetch hangouts from Supabase
   const fetchHangouts = async () => {
@@ -161,6 +222,9 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
       item.user_name?.toLowerCase().includes(q);
 
     return matchesCategory && matchesSearch;
+  }).sort((a, b) => {
+    const byMatch = hangoutMatchScore(myProfile, b) - hangoutMatchScore(myProfile, a);
+    return byMatch || new Date(b.created_at || 0) - new Date(a.created_at || 0);
   });
 
   // Handle Publish new hangout
@@ -205,19 +269,21 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
         title: title.trim(),
         category,
         location: location.trim(),
-        time: time.trim(),
+        time: new Date(time).toISOString(),
         description: description.trim(),
         user_id: user?.id || null,
         user_name: currentUserName
       };
 
-      const { error } = await supabase.from('hangouts').insert([newPost]);
+      const { error } = editingHangoutId
+        ? await supabase.from('hangouts').update({ title: newPost.title, category: newPost.category, location: newPost.location, time: newPost.time, description: newPost.description }).eq('id', editingHangoutId).eq('user_id', user.id)
+        : await supabase.from('hangouts').insert([newPost]);
 
       if (error) {
         console.error('Error inserting hangout:', error.message);
         toast.error(`Publish failed: ${error.message}`);
       } else {
-        toast.success('Hangout posted successfully! 🎉');
+        toast.success(editingHangoutId ? 'Hangout updated.' : 'Hangout posted successfully! 🎉');
         // Reset form & close
         setTitle('');
         setCategory('☕ Coffee & Chat');
@@ -228,6 +294,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
 
         // Auto reload list
         await fetchHangouts();
+        await loadCommunityState();
       }
     } catch (err) {
       console.error('Publish exception:', err);
@@ -238,11 +305,29 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
   };
 
   // Handle Join Hangout confirm
-  const handleConfirmJoin = () => {
+  const handleConfirmJoin = async () => {
     if (!selectedHangoutForJoin) return;
-    setJoinedHangoutIds((prev) => new Set([...prev, selectedHangoutForJoin.id]));
-    toast.success(`You've joined "${selectedHangoutForJoin.title}"! We notified ${selectedHangoutForJoin.user_name}. 🚀`);
+    setJoining(true);
+    const { error } = await supabase.from('hangout_participants').insert({
+      hangout_id: selectedHangoutForJoin.id,
+      host_id: selectedHangoutForJoin.user_id,
+      user_id: user.id,
+      participant_name: currentUserName,
+      message: joinMessage.trim(),
+      status: 'pending'
+    });
+    setJoining(false);
+    if (error) return toast.error(`Could not join: ${error.message}`);
+    toast.success('Request sent to the activity creator.');
     setSelectedHangoutForJoin(null);
+    await loadCommunityState();
+  };
+
+  const handleParticipant = async (participant, status) => {
+    const { error } = await supabase.from('hangout_participants').update({ status }).eq('id', participant.id).eq('host_id', user.id);
+    if (error) return toast.error(error.message);
+    toast.success(status === 'approved' ? 'Participant approved.' : 'Request declined.');
+    await loadCommunityState();
   };
 
   return (
@@ -260,10 +345,10 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
               <span>HUST Student Activity Hub</span>
             </div>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white mb-2">
-              HUST Hangouts
+              {t('HUST Hangouts')}
             </h1>
             <p className="text-red-100 text-sm sm:text-base leading-relaxed font-normal">
-              Find companions for coffee, study sessions, sports, and city walks.
+              {t('Find companions for coffee, study sessions, sports, and city walks.')}
             </p>
           </div>
 
@@ -296,11 +381,22 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
               className="inline-flex items-center gap-2 px-5 py-3.5 bg-white text-red-700 hover:bg-red-50 active:scale-95 font-bold text-sm sm:text-base rounded-2xl shadow-lg hover:shadow-xl transition-all duration-150 cursor-pointer"
             >
               <span className="text-lg leading-none font-black">+</span>
-              <span>Post a Hangout</span>
+              <span>{t('Post a Hangout')}</span>
             </button>
           </div>
         </div>
       </div>
+
+      {(notifications.length > 0 || hangouts.some((item) => item.user_id === user.id)) && <section className="grid md:grid-cols-2 gap-4">
+        <div className="bg-white rounded-2xl border p-4 space-y-2">
+          <h2 className="font-bold text-slate-900">{t('Notifications')} {notifications.some((item) => !item.read_at) && <span className="text-red-600">●</span>}</h2>
+          {notifications.length === 0 ? <p className="text-sm text-slate-500">{t('No notifications yet.')}</p> : notifications.map((notice) => <div key={notice.id} className="text-sm border-t pt-2 flex items-center justify-between gap-3"><span>{notice.message}</span><button type="button" onClick={async () => { await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', notice.id); loadCommunityState(); }} className="text-xs text-red-700">{notice.read_at ? '' : 'Mark read'}</button></div>)}
+        </div>
+        <div className="bg-white rounded-2xl border p-4 space-y-3">
+          <h2 className="font-bold text-slate-900">{t('My Hangouts')}</h2>
+          {hangouts.filter((item) => item.user_id === user.id).map((item) => <div key={item.id} className="border-t pt-2"><div className="flex justify-between gap-2"><h3 className="text-sm font-semibold">{item.title}</h3><div className="flex gap-2 text-xs"><button onClick={() => handleEditHangout(item)} className="text-red-700">{t('Edit')}</button><button onClick={() => handleDeleteHangout(item)} className="text-red-700">{t('Delete')}</button></div></div>{participants.filter((row) => row.hangout_id === item.id).map((row) => <div key={row.id} className="flex flex-wrap gap-2 items-center text-xs py-1"><span>{row.participant_name}: {row.message || 'Wants to join'} · {row.status}</span>{row.status === 'pending' && <><button onClick={() => handleParticipant(row, 'approved')} className="text-green-700 font-semibold">{t('Approve')}</button><button onClick={() => handleParticipant(row, 'declined')} className="text-red-700 font-semibold">{t('Decline')}</button></>}</div>)}</div>)}
+        </div>
+      </section>}
 
       {/* 2. Category Filters & Search */}
       <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
@@ -331,7 +427,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search activities, place..."
+            placeholder={t('Search activities, place...')}
             className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
           />
           <svg
@@ -390,7 +486,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
           <div className="w-16 h-16 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-3xl shadow-sm">
             ☕
           </div>
-          <h3 className="text-lg font-bold text-slate-800 mb-1">No hangouts found</h3>
+          <h3 className="text-lg font-bold text-slate-800 mb-1">{t('No hangouts found')}</h3>
           <p className="text-sm text-slate-500 mb-6">
             {searchQuery || selectedCategory !== 'All'
               ? 'Try adjusting your filters or search keywords.'
@@ -406,7 +502,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
                 }}
                 className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
               >
-                Clear Filters
+                {t('Clear Filters')}
               </button>
             )}
             <button
@@ -414,7 +510,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
               onClick={() => setIsCreateOpen(true)}
               className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow transition cursor-pointer"
             >
-              + Post a Hangout
+              + {t('Post a Hangout')}
             </button>
           </div>
         </div>
@@ -423,6 +519,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
           {filteredHangouts.map((item) => {
             const style = getCategoryStyle(item.category);
             const isJoined = joinedHangoutIds.has(item.id);
+            const joinStatus = participants.find((row) => row.hangout_id === item.id && row.user_id === user.id)?.status;
             const hostAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.user_name || 'HUST')}`;
 
             return (
@@ -443,10 +540,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
                     {/* Relative date label if available */}
                     {item.created_at && (
                       <span className="text-[11px] text-slate-400 font-medium">
-                        {new Date(item.created_at).toLocaleDateString(undefined, {
-                          month: 'short',
-                          day: 'numeric'
-                        })}
+                        {formatHangoutDate(item.created_at, language)}
                       </span>
                     )}
                   </div>
@@ -466,7 +560,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
                     <div className="flex items-center gap-2">
                       <span className="text-sm select-none">🕒</span>
                       <span className="font-medium text-slate-800 truncate" title={item.time}>
-                        {item.time || 'Flexible'}
+                        {formatHangoutDate(item.time, language) || 'Flexible'}
                       </span>
                     </div>
 
@@ -497,14 +591,15 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
 
                   <button
                     type="button"
-                    onClick={() => setSelectedHangoutForJoin(item)}
+                    onClick={() => item.user_id && item.user_id !== user.id && !isJoined && setSelectedHangoutForJoin(item)}
+                    disabled={!item.user_id || item.user_id === user.id || isJoined}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex-shrink-0 active:scale-95 ${
                       isJoined
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100'
                         : 'bg-red-600 text-white hover:bg-red-700 shadow-sm shadow-red-200'
                     }`}
                   >
-                    {isJoined ? '✓ Joined' : "I'm Interested / Join"}
+                    {!item.user_id ? t('Host unavailable') : item.user_id === user.id ? t('Your activity') : isJoined ? `✓ ${joinStatus === 'approved' ? t('Approved') : joinStatus === 'declined' ? t('Declined') : t('Requested')}` : t("I'm Interested / Join")}
                   </button>
                 </div>
               </div>
@@ -524,7 +619,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
                   ✨
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">Post a Hangout</h2>
+                  <h2 className="text-lg font-bold text-slate-900">{editingHangoutId ? t('Edit Hangout') : t('Post a Hangout')}</h2>
                   <p className="text-xs text-slate-500">Invite peers to meet, study or chill</p>
                 </div>
               </div>
@@ -596,11 +691,11 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
                       🕒
                     </span>
                     <input
-                      type="text"
+                      type="datetime-local"
                       required
                       value={time}
                       onChange={(e) => setTime(e.target.value)}
-                      placeholder="e.g. Tomorrow 3:00 PM"
+                      min={editingHangoutId ? undefined : minTime}
                       className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
                     />
                   </div>
@@ -663,7 +758,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
                       <span>Publishing...</span>
                     </>
                   ) : (
-                    <span>Publish Hangout</span>
+                    <span>{editingHangoutId ? t('Save Changes') : t('Publish Hangout')}</span>
                   )}
                 </button>
               </div>
@@ -680,7 +775,7 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <span className="text-xl">🤝</span>
-                <h3 className="text-base font-bold text-slate-900">Join this Hangout</h3>
+                <h3 className="text-base font-bold text-slate-900">{t('Join this Hangout')}</h3>
               </div>
               <button
                 type="button"
@@ -759,9 +854,10 @@ export default function HangoutsFeed({ user, profileName, profileAvatar, initial
               <button
                 type="button"
                 onClick={handleConfirmJoin}
+                disabled={joining}
                 className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 active:scale-95 text-white text-xs font-semibold shadow-md shadow-red-200 transition cursor-pointer flex items-center gap-1.5"
               >
-                <span>Confirm & Connect</span>
+                <span>{t('Confirm & Connect')}</span>
                 <span>🚀</span>
               </button>
             </div>

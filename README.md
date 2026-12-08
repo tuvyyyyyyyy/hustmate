@@ -1,16 +1,25 @@
-# React + Vite
+# HUSTMATE
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React/Vite website for HUST student peer matching, hangouts, campus places and direct messages.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Use Node.js 20.19+ or 22.12+.
+2. Create `.env` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the HUSTMATE Supabase project. `VITE_GEMINI_API_KEY` is optional for AI Buddy.
+3. Run `npm ci` and `npm run dev`.
 
-## React Compiler
+The `VITE_` prefix exposes a value to the browser. Do not put a Supabase service role key in `.env`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Database update for TL-001 to TL-012
 
-## Expanding the ESLint configuration
+Run [supabase/migrations/20261208_hustmate_community.sql](supabase/migrations/20261208_hustmate_community.sql) in the Supabase SQL Editor for the same project as `.env`. It creates the base public tables when absent, then adds matching preference columns, direct messages, hangout participation, notifications and access policies. Review existing public tables first if the project already has a custom schema.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The app can build before the migration, but the new chat and hangout actions require it. Test those actions with two different HUST accounts after running the SQL.
+
+## Checks
+
+- `npm run lint`
+- `npm test`
+- `npm run build -- --configLoader native` (the native loader works in the current Windows sandbox)
+
+New hangouts use a date/time picker and store ISO timestamps. Existing free-text `time` values may need a one-time data cleanup for fully uniform formatting.

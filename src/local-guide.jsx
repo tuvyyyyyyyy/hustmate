@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import guidePlacesData from './data/guidePlaces.json';
 import { supabase } from '../supabase-client';
+import { useLanguage } from './use-language';
 
 const DEFAULT_CATEGORIES = [
   'All',
@@ -36,6 +37,7 @@ const getCategoryIcon = (category = '') => {
 const LOCAL_STORAGE_KEY = 'hustmate_user_guide_places';
 
 export default function LocalGuide({ onNavigateToHangouts }) {
+  const { t } = useLanguage();
   // Initialize places state from LocalStorage + guidePlacesData
   const [places, setPlaces] = useState(() => {
     let localSaved = [];
@@ -255,14 +257,14 @@ export default function LocalGuide({ onNavigateToHangouts }) {
           <div className="flex items-center gap-2">
             <span className="text-xl">📍</span>
             <h2 className="text-lg font-bold text-gray-900 tracking-tight">
-              HUST Student Guide
+              {t('HUST Student Guide')}
             </h2>
             <span className="bg-red-50 text-red-700 text-[11px] font-semibold px-2 py-0.5 rounded-full border border-red-100 hidden sm:inline-block">
-              Around Campus
+              {t('Around Campus')}
             </span>
           </div>
           <p className="text-xs text-gray-500 mt-0.5">
-            Best places to study & hang out near campus
+            {t('Best places to study & hang out near campus')}
           </p>
         </div>
 
@@ -274,7 +276,7 @@ export default function LocalGuide({ onNavigateToHangouts }) {
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 active:scale-95 text-white text-xs font-semibold shadow-sm shadow-red-200 transition cursor-pointer"
           >
             <span className="text-sm font-bold leading-none">+</span>
-            <span>Suggest a Place</span>
+            <span>{t('Suggest a Place')}</span>
           </button>
 
           <span className="text-xs text-gray-400 font-medium hidden md:inline">
@@ -312,7 +314,7 @@ export default function LocalGuide({ onNavigateToHangouts }) {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search places, food, spots..."
+            placeholder={t('Search places, food, spots...')}
             className="w-full pl-7 pr-6 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-700 placeholder-gray-400 focus:outline-none focus:border-red-500 focus:bg-white transition"
           />
           <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">

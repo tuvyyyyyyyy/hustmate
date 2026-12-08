@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../supabase-client';
+import { useMessages } from './use-messages';
+import { useLanguage } from './use-language';
 import {
   getProfileById,
   getProfilesByIds,
@@ -10,7 +12,8 @@ import {
   formatTimeAgo
 } from './profile-service';
 
-export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers }) {
+export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers, onOpenMessages }) {
+  const { t } = useLanguage();
   // Profile state
   const [profileLoading, setProfileLoading] = useState(true);
   const [profile, setProfile] = useState({
@@ -31,10 +34,21 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
   const [connectionsLoading, setConnectionsLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  useEffect(() => {
+    if (!user?.id) return;
+    const refresh = () => setRefreshKey((key) => key + 1);
+    const channel = supabase.channel(`friend-requests-${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests', filter: `receiver_id=eq.${user.id}` }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests', filter: `sender_id=eq.${user.id}` }, refresh)
+      .subscribe();
+    window.addEventListener('focus', refresh);
+    return () => { supabase.removeChannel(channel); window.removeEventListener('focus', refresh); };
+  }, [user?.id]);
+
   // Chat Modal state
   const [activeChatFriend, setActiveChatFriend] = useState(null);
-  const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
+  const { messages: chatMessages, error: chatError, send: sendChatMessage } = useMessages(user?.id, activeChatFriend?.id);
 
   // Fetch user profile and connections data from real Supabase tables
   useEffect(() => {
@@ -337,51 +351,15 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
   // 6. Action: Open Chat with Friend
   const handleOpenChat = (friend) => {
     setActiveChatFriend(friend);
-    setChatMessages([
-      {
-        id: 'msg-1',
-        sender: 'them',
-        text: `Hi ${profile.full_name ? profile.full_name.split(' ')[0] : 'there'}! Excited to connect with you on HUSTMATE!`,
-        time: '10:15 AM'
-      },
-      {
-        id: 'msg-2',
-        sender: 'me',
-        text: `Hey ${friend.full_name.split(' ')[0]}! Great to match with you. How are your classes going?`,
-        time: '10:16 AM'
-      }
-    ]);
-    toast.success(`Chat opened with ${friend.full_name}!`, { icon: '💬' });
+    onOpenMessages?.(friend.id);
   };
 
   // Send message in chat modal
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e?.preventDefault();
     if (!chatInput.trim() || !activeChatFriend) return;
 
-    const userText = chatInput.trim();
-    const newMsg = {
-      id: `msg-${Date.now()}`,
-      sender: 'me',
-      text: userText,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-
-    setChatMessages((prev) => [...prev, newMsg]);
-    setChatInput('');
-
-    // Simulate friendly friend reply after 1.2s
-    setTimeout(() => {
-      setChatMessages((prev) => [
-        ...prev,
-        {
-          id: `msg-reply-${Date.now()}`,
-          sender: 'them',
-          text: `Sounds awesome! Let's definitely catch up at the campus library or a nearby coffee shop soon. ☕`,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }
-      ]);
-    }, 1200);
+    if (await sendChatMessage(chatInput)) setChatInput('');
   };
 
   return (
@@ -393,7 +371,7 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
             <span>👤</span>
             <span>Account & Peer Network</span>
           </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Your Profile & Connections</h1>
+          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">{t('Your Profile & Connections')}</h1>
           <p className="text-xs md:text-sm text-red-100 mt-1 max-w-xl">
             View your campus profile and manage your matched peers, incoming invitations, and sent requests in one place.
           </p>
@@ -405,7 +383,7 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
           className="self-start md:self-auto inline-flex items-center gap-2 px-5 py-2.5 bg-white text-red-700 hover:bg-red-50 text-xs md:text-sm font-bold rounded-xl shadow-md transition transform active:scale-95 cursor-pointer"
         >
           <span>✏️</span>
-          <span>Edit Profile</span>
+          <span>{t('Edit Profile')}</span>
         </button>
       </div>
 
@@ -468,7 +446,7 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
                   {connectionsLoading ? '...' : friends.length}
                 </div>
                 <div className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider mt-0.5">
-                  Friends
+                  {t('Friends')}
                 </div>
               </div>
 
@@ -651,7 +629,7 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
                     : 'text-gray-600 hover:text-gray-900'
                 }`}
               >
-                <span>📤 Sent</span>
+                <span>📤 {t('Sent')}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.5 rounded-full font-extrabold ${
                     activeTab === 'sent' ? 'bg-red-100 text-red-700' : 'bg-gray-200 text-gray-600'
@@ -912,7 +890,7 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
                                 className="text-xs text-gray-500 hover:text-red-600 font-semibold px-2.5 py-1 rounded-lg hover:bg-red-50 transition cursor-pointer"
                                 title="Withdraw request"
                               >
-                                Withdraw
+                                {t('Withdraw')}
                               </button>
                             </div>
                           </div>
@@ -976,21 +954,22 @@ export default function YourProfile({ user, onEditProfile, onNavigateToFindPeers
                 </span>
               </div>
 
+              {chatError && <p className="text-red-600 text-xs">{chatError}</p>}
               {chatMessages.map((msg) => (
                 <div
                   key={msg.id}
-                  className={`flex flex-col ${msg.sender === 'me' ? 'items-end' : 'items-start'}`}
+                  className={`flex flex-col ${msg.sender_id === user.id ? 'items-end' : 'items-start'}`}
                 >
                   <div
                     className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed shadow-xs ${
-                      msg.sender === 'me'
+                      msg.sender_id === user.id
                         ? 'bg-red-600 text-white rounded-br-xs'
                         : 'bg-white text-gray-800 border border-gray-200 rounded-bl-xs'
                     }`}
                   >
-                    {msg.text}
+                    {msg.content}
                   </div>
-                  <span className="text-[10px] text-gray-400 mt-1 px-1">{msg.time}</span>
+                  <span className="text-[10px] text-gray-400 mt-1 px-1">{new Date(msg.created_at).toLocaleString()}</span>
                 </div>
               ))}
             </div>
