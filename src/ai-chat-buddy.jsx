@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
+import { generateBuddyReply } from './gemini-client';
 
 export default function AIChatBuddy() {
   const [isOpen, setIsOpen] = useState(false);
@@ -21,45 +22,14 @@ export default function AIChatBuddy() {
     try {
       const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
 
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: userQuestion }]
-              }
-            ],
-            systemInstruction: {
-              parts: [
-                {
-                  text: 'You are HUST AI Buddy, a friendly student assistant at Hanoi University of Science and Technology (HUST). Help international and local students with procedures, campus life, dorms, and course registration concisely.'
-                }
-              ]
-            }
-          })
-        }
-      );
-
-      const data = await response.json();
-
-      if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
-        const botReply = data.candidates[0].content.parts[0].text;
-        setMessages(prev => [...prev, { sender: 'bot', text: botReply }]);
-      } else {
-        const errorMsg = data.error?.message || 'Sorry, I could not process your question. Please try again!';
-        setMessages(prev => [...prev, { sender: 'bot', text: errorMsg }]);
-        toast.error('AI Buddy failed to respond. Please try again!');
-      }
+      const botReply = await generateBuddyReply(userQuestion, apiKey);
+      setMessages(prev => [...prev, { sender: 'bot', text: botReply }]);
     } catch (err) {
       console.error(err);
-      toast.error('Failed to connect to AI! Please check your network.');
+      toast.error('AI Buddy could not respond.');
       setMessages(prev => [
         ...prev,
-        { sender: 'bot', text: 'Error connecting to AI service. Please check your network and API key.' }
+        { sender: 'bot', text: err.message || 'AI Buddy could not respond. Please try again.' }
       ]);
     } finally {
       setIsLoading(false);
